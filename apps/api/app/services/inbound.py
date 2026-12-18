@@ -53,6 +53,15 @@ def _text_of(message: dict) -> tuple[str | None, dict]:
     return detail.get("caption"), detail
 
 
+def _profile_name(profiles: object, sender: object, user_id: str | None) -> str | None:
+    """A delivery can carry several people: take the name only from the one who wrote."""
+    for person in profiles if isinstance(profiles, list) else []:
+        if (sender and person.get("wa_id") == sender) or (user_id and person.get("user_id") == user_id):
+            name = (person.get("profile") or {}).get("name")
+            return name if isinstance(name, str) else None
+    return None
+
+
 def _message(context: TenantContext, event: WebhookEvent) -> None:
     message = event.payload["messages"][0]
     sender, user_id = message.get("from"), message.get("from_user_id")
@@ -60,8 +69,7 @@ def _message(context: TenantContext, event: WebhookEvent) -> None:
     user_id = user_id[:128] if isinstance(user_id, str) and user_id else None
     if not phone and not user_id:
         raise Unprocessable("no_sender")
-    profiles = event.payload.get("contacts") or [{}]
-    name = (profiles[0].get("profile") or {}).get("name")
+    name = _profile_name(event.payload.get("contacts"), sender, user_id)
     contact = contacts.resolve(context, phone[:20] if phone else None, user_id, name)
     conversation = contacts.open_conversation(context, contact)
 

@@ -21,12 +21,19 @@ Meta changes its screens and rules; check the current
 docker compose run --rm migrate python -m app.cli connect-whatsapp SLUG --waba-id ID --phone-number-id ID
 ```
 
-3. Make sure the app is subscribed to the business account in Meta, or no webhooks arrive.
+3. The command also subscribes your app to the business account. Without that, Meta sends no webhooks.
 
 ## When the token stops working
 
 The account shows `token_invalid`. Run the same command again with a new token. The temporary token on Meta's
 getting-started page expires within a day; use a system user token for anything longer.
+
+## When messages are stuck or failed
+
+- `GET /api/v1/platform/queue` (platform admin) counts events and outgoing messages by state.
+- A conversation's history shows each message's status and Meta's error code.
+- `outcome_unknown` means Meta may or may not have received it. Ask before sending again.
+- Events in `failed` stay in `webhook_events` with an `error_code`.
 
 ## Checking
 

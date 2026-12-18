@@ -159,3 +159,16 @@ def test_events_that_are_not_messages_are_ignored(client, jobs, numbers):
 
     assert jobs.queued == []
     assert rows(numbers["a"], "select processing_status from webhook_events")[0][0] == "ignored"
+
+
+def test_senders_batched_together_keep_their_own_names(client, jobs, numbers):
+    post_webhook(
+        client,
+        "111",
+        contacts=[profile(), profile("Bina", "919800000002", "IN.2")],
+        messages=[text_message("m1"), text_message("m2", sender="919800000002", user_id="IN.2")],
+    )
+    jobs.run()
+
+    names = rows(numbers["a"], "select phone_e164, display_name from contacts order by phone_e164")
+    assert [tuple(r) for r in names] == [("+919800000001", "Asha"), ("+919800000002", "Bina")]
