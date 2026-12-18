@@ -6,12 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import ACCESS_COOKIE, REFRESH_COOKIE, current_session
 from app.core.config import settings
-from app.core.db import get_db
+from app.core.context import TenantContext
+from app.core.correlation import correlation_id
+from app.core.db import get_db, set_context
 from app.core.errors import ApiError
 from app.core.permissions import permissions_for
 from app.core.security import hash_password
-from app.models.tables import AuthSession, User
+from app.models.tables import AuthSession, Tenant, User
 from app.schemas.auth import (
+    AcceptInvitationRequest,
     ActiveTenantRequest,
     ForgotPasswordRequest,
     LoginRequest,
@@ -22,7 +25,7 @@ from app.schemas.auth import (
     ResetPasswordRequest,
     UserOut,
 )
-from app.services import accounts, audit, email, sessions, throttle, tokens
+from app.services import accounts, audit, email, members, sessions, throttle, tokens
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -133,6 +136,45 @@ def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
     throttle.clear("login", user.email)
     audit.record(db, "auth.password_reset", actor_id=user.id, resource_type="user", resource_id=user.id)
     db.commit()
+
+
+@router.post("/accept-invitation", status_code=204)
+def accept_invitation(
+    body: AcceptInvitationRequest,
+    response: Response,
+    access: str | None = Cookie(None, alias=ACCESS_COOKIE),
+    db: Session = Depends(get_db),
+):
+    # Nothing is committed until the end, so a refused request leaves the link unused.
+    row = tokens.consume(db, body.token, tokens.INVITATION)
+    tenant = db.get(Tenant, row.tenant_id) if row else None
+    if row is None or tenant is None or row.role is None or tenant.status not in ("pending", "active"):
+        raise ApiError(400, "invalid_link", "This invitation is invalid or has expired.")
+
+    signed_in = sessions.find_by_access(db, access) if access else None
+    user = db.scalar(select(User).where(User.email == row.email))
+    if user is not None:
+        if signed_in is None or signed_in.user_id != user.id:
+            raise ApiError(401, "sign_in_required", "Sign in as the invited address, then open the link again.")
+    else:
+        if not body.full_name or not body.password:
+            raise ApiError(422, "validation_error", "Enter your name and a password.")
+        try:
+            user = accounts.create_user(db, row.email, body.password, body.full_name)
+        except accounts.EmailTaken:
+            raise ApiError(409, "email_taken", "An account with this email already exists.") from None
+        signed_in = None
+
+    set_context(db, tenant_id=tenant.id)
+    members.join(TenantContext(db, tenant.id, "user", user.id, correlation_id()), user, row.role)
+    cookies = None
+    if signed_in is None:
+        cookies = sessions.create(db, user.id, tenant.id)
+    else:
+        signed_in.active_tenant_id = tenant.id
+    db.commit()
+    if cookies:
+        set_cookies(response, *cookies)
 
 
 @router.get("/me", response_model=MeResponse)

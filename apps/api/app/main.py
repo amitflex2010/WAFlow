@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.api import health
-from app.api.v1 import auth
+from app.api.v1 import auth, tenant
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.middleware.origin import check_origin
@@ -16,3 +16,4 @@ app.middleware("http")(log_request)
 install_error_handlers(app)
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(tenant.router)

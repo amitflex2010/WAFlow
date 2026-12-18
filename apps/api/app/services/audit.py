@@ -2,6 +2,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.core.context import TenantContext
 from app.core.correlation import correlation_id
 from app.core.db import set_context
 from app.models.tables import AuditLog
@@ -34,3 +35,17 @@ def record(
         )
     )
     db.flush()
+
+
+def by(context: TenantContext, action: str, resource_type: str, resource_id: uuid.UUID | None = None, **detail) -> None:
+    """An action taken within a tenant, by whoever the context says."""
+    record(
+        context.db,
+        action,
+        tenant_id=context.tenant_id,
+        actor_type=context.actor_type,
+        actor_id=context.actor_id,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        detail=detail,
+    )

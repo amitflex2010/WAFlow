@@ -73,3 +73,10 @@ class MeResponse(BaseModel):
     memberships: list[MembershipOut]
     permissions: list[str]
     is_platform_admin: bool
+
+
+class AcceptInvitationRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    # Needed only when the address has no account yet.
+    full_name: Name | None = None
+    password: Password | None = None
