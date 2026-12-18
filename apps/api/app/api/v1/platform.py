@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_platform_admin
@@ -58,3 +58,12 @@ def change_status(
     )
     db.commit()
     return tenant
+
+
+@router.get("/queue")
+def queue_status(admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)):
+    """How much work is in each state, across all businesses. Counts only."""
+    counts: dict[str, dict[str, int]] = {"events": {}, "outbound": {}}
+    for row in db.execute(text("select name, status, total from queue_metrics()")):
+        counts[row.name][row.status] = row.total
+    return counts
