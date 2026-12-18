@@ -1,5 +1,6 @@
 import uuid
 
+import httpx
 import pytest
 import redis
 from alembic import command
@@ -121,3 +122,38 @@ def login(client):
         assert response.status_code == 204, response.text
 
     return _login
+
+
+class FakeMeta:
+    """Stands in for Meta's API: records requests and answers as told."""
+
+    def __init__(self):
+        self.requests = []
+        self.error = None  # (http status, Meta error code)
+
+    def handle(self, request):
+        self.requests.append(request)
+        if self.error:
+            status, code = self.error
+            return httpx.Response(status, json={"error": {"code": code, "message": "no"}})
+        if request.method == "GET":
+            number = request.url.path.rsplit("/", 1)[-1]
+            return httpx.Response(
+                200,
+                json={
+                    "id": number,
+                    "display_phone_number": "+1 555 0100",
+                    "verified_name": "Asha Salon",
+                    "quality_rating": "GREEN",
+                },
+            )
+        return httpx.Response(200, json={"messages": [{"id": f"wamid.{len(self.requests)}"}]})
+
+
+@pytest.fixture
+def meta(monkeypatch):
+    from app.integrations.meta_whatsapp import client as meta_client
+
+    fake = FakeMeta()
+    monkeypatch.setattr(meta_client, "default_transport", httpx.MockTransport(fake.handle))
+    return fake

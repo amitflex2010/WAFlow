@@ -17,6 +17,8 @@ _KINDS = {
     131056: "rate_limited",
     131047: "outside_window",
 }
+# Tests put a fake here.
+default_transport: httpx.BaseTransport | None = None
 _RETRYABLE = {"rate_limited", "unavailable"}
 
 
@@ -34,7 +36,7 @@ class MetaClient:
             base_url=f"{settings.meta_graph_api_base_url}/{settings.meta_graph_api_version}/",
             headers={"Authorization": f"Bearer {token}"},
             timeout=10,
-            transport=transport,
+            transport=transport or default_transport,
         )
 
     def _call(self, method: str, number_id: str, suffix: str = "", **kwargs: Any) -> dict:
