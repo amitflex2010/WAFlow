@@ -43,8 +43,7 @@ on an empty database volume.
 ## After changing dependencies
 
 - Python: `docker compose build api`, then `docker compose up -d --wait`.
-- Web: `docker compose build web`, then `docker compose up -d --wait --renew-anon-volumes`; if the old packages are
-  still there, remove the `waflow_web-modules` volume.
+- Web: `docker compose up -d --build --wait --renew-anon-volumes`.
 
 ## Layout
 

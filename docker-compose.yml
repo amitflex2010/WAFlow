@@ -116,7 +116,8 @@ services:
     image: waflow-web
     volumes:
       - ./apps/web:/app
-      - web-modules:/app/node_modules
+      # Anonymous, so `up --renew-anon-volumes` refreshes it from a rebuilt image.
+      - /app/node_modules
     ports:
       - "127.0.0.1:5200:5200"
     healthcheck:
@@ -131,4 +132,3 @@ services:
 volumes:
   db-data:
   redis-data:
-  web-modules:

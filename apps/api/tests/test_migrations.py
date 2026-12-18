@@ -68,6 +68,9 @@ def test_app_role_can_use_tables_the_owner_creates_later(migrated):
             connection.execute(text("update grant_probe set note = 'b'"))
             assert connection.execute(text("select note from grant_probe")).scalar() == "b"
             connection.execute(text("delete from grant_probe"))
+        with engine_for(settings.database_url).begin() as connection:
+            with pytest.raises(ProgrammingError, match="must be owner"):
+                connection.execute(text("drop table grant_probe"))
     finally:
         with owner.begin() as connection:
             connection.execute(text("drop table grant_probe"))
