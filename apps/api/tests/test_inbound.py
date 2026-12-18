@@ -178,7 +178,12 @@ def test_one_failed_publish_stops_the_rest_of_the_batch(client, jobs, numbers, m
     from app.workers import queue
 
     attempts = []
-    monkeypatch.setattr(queue, "publish", lambda *args, **kwargs: attempts.append(args) or False)
+
+    def refuse(*args, **kwargs):
+        attempts.append(args)
+        return False
+
+    monkeypatch.setattr(queue, "publish", refuse)
 
     post_webhook(client, "111", messages=[text_message("m1"), text_message("m2"), text_message("m3")])
 
