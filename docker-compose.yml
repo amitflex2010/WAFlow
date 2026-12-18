@@ -4,6 +4,11 @@ name: waflow
 x-app-env: &app-env
   DATABASE_URL: postgresql+psycopg://waflow_app:${DB_APP_PASSWORD:?copy .env.example to .env}@postgres:5432/waflow
   REDIS_URL: redis://redis:6379/0
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5200}
+  APP_URL: ${APP_URL:-http://localhost:5200}
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
 
 x-api: &api
   build:
@@ -48,6 +53,12 @@ services:
       interval: 3s
       retries: 30
 
+  # Catches every email the app sends in development. Read them at http://localhost:8040.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8040:8025"
+
   migrate:
     <<: *api
     volumes:
@@ -68,7 +79,10 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/srv/app", "--no-access-log"]
     ports:
       - "127.0.0.1:8020:8000"
-    depends_on: *ready
+    depends_on:
+      <<: *ready
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
       interval: 10s
@@ -104,6 +118,9 @@ services:
       OWNER_DATABASE_URL: postgresql+psycopg://waflow_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/waflow_test
       # Its own Redis database: tests empty it.
       REDIS_URL: redis://redis:6379/3
+      COOKIE_SECURE: "false"
+      ALLOWED_ORIGINS: http://localhost:5200
+      APP_URL: http://localhost:5200
     depends_on:
       postgres:
         condition: service_healthy

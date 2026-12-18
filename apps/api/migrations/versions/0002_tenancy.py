@@ -93,7 +93,6 @@ def upgrade() -> None:
             created_at timestamptz NOT NULL DEFAULT now()
         )""")
     op.execute("CREATE INDEX ON auth_sessions (user_id)")
-    op.execute("CREATE INDEX ON auth_sessions (previous_refresh_hash)")
     op.execute(f"""
         CREATE TABLE email_tokens (
             id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -146,6 +145,8 @@ def upgrade() -> None:
         f"CREATE POLICY tenant ON audit_logs USING (tenant_id = {TENANT}) "
         f"WITH CHECK (tenant_id = {TENANT} OR tenant_id IS NULL)"
     )
+    # The schema owner may read the whole trail, for operators investigating sign-in attempts.
+    op.execute("CREATE POLICY operators ON audit_logs FOR SELECT TO waflow_owner USING (true)")
 
 
 def downgrade() -> None:

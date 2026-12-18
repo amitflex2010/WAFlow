@@ -1,13 +1,18 @@
 from fastapi import FastAPI
 
 from app.api import health
+from app.api.v1 import auth
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
+from app.middleware.origin import check_origin
 from app.middleware.request_log import log_request
 
 configure_logging()
 
 app = FastAPI(title="WAFlow AI")
+# The last middleware added runs first, so refused requests are logged too.
+app.middleware("http")(check_origin)
 app.middleware("http")(log_request)
 install_error_handlers(app)
 app.include_router(health.router)
+app.include_router(auth.router)
