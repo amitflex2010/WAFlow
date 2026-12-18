@@ -11,6 +11,7 @@ logger = logging.getLogger("app.queue")
 def publish(name: str, *ids: uuid.UUID, countdown: float = 0) -> None:
     """Call only after the work is committed. Ids are all that may be sent."""
     try:
-        celery_app.send_task(name, args=[str(i) for i in ids], countdown=countdown, retry=False)
+        # ignore_result: otherwise the result backend subscribes first, and retries a dead Redis for a minute.
+        celery_app.send_task(name, args=[str(i) for i in ids], countdown=countdown, retry=False, ignore_result=True)
     except Exception as error:
         logger.warning("could not queue %s (%s); the sweeper will", name, type(error).__name__)
