@@ -214,3 +214,8 @@ def test_sign_in_events_are_audited(client, register, login, outbox, owner_engin
         "auth.password_reset_requested",
         "auth.password_reset",
     }
+
+
+@pytest.mark.parametrize("name", ["Asia/Calcutta", "Asia/Kolkata", "US/Eastern"])
+def test_the_timezone_names_browsers_send_are_accepted(client, name):
+    assert client.post(f"{AUTH}/register", json=registration(timezone=name)).status_code == 201

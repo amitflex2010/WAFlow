@@ -7,4 +7,6 @@ pydantic-settings>=2.7,<3
 redis>=5.2
 argon2-cffi>=23.1
 email-validator>=2.2,<3
+# The slim image lacks older names such as Asia/Calcutta, which browsers still send.
+tzdata>=2025.1
 celery[redis]>=5.4,<6
