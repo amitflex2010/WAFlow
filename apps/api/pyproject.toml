@@ -11,7 +11,7 @@ cache-dir = "/tmp/ruff"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Cookie", "app.api.deps.require"]
 
 [tool.mypy]
 python_version = "3.13"

@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { api, type Me, type Tenant } from "../services/api";
+import { Field, Form } from "./Form";
+import { Team } from "./Team";
+
+export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<void> }) {
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [problem, setProblem] = useState("");
+  const [saved, setSaved] = useState(false);
+  const can = (permission: string) => me.permissions.includes(permission);
+  const active = me.active_tenant_id;
+
+  useEffect(() => {
+    setTenant(null);
+    if (active) api.tenant().then(setTenant, (error: Error) => setProblem(error.message));
+  }, [active]);
+
+  async function run(action: () => Promise<unknown>) {
+    setProblem("");
+    try {
+      await action();
+      await onChange();
+    } catch (error) {
+      setProblem((error as Error).message);
+    }
+  }
+
+  return (
+    <main>
+      <header>
+        <span>{me.user.email}</span>
+        {me.memberships.length > 0 && (
+          <select
+            aria-label="Business"
+            value={active ?? ""}
+            onChange={(event) => run(() => api.switchTenant(event.target.value))}
+          >
+            {!active && <option value="">Choose a business</option>}
+            {me.memberships.map((membership) => (
+              <option key={membership.tenant_id} value={membership.tenant_id}>
+                {membership.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="button" onClick={() => run(() => api.logout())}>
+          Sign out
+        </button>
+      </header>
+      {problem && <p role="alert">{problem}</p>}
+      {!active && <p>You are not working in any business yet.</p>}
+      {tenant && (
+        <>
+          <h1>{tenant.name}</h1>
+          {tenant.status === "suspended" && <p role="alert">This business is suspended. Changes are turned off.</p>}
+          {can("tenant.update") && (
+            <section>
+              <h2>Business profile</h2>
+              <Form
+                key={tenant.id}
+                submit="Save business"
+                action={async (values) => {
+                  setSaved(false);
+                  setTenant(await api.updateTenant({ name: values.name, timezone: values.timezone }));
+                  setSaved(true);
+                  await onChange();
+                }}
+              >
+                <Field label="Name" name="name" defaultValue={tenant.name} />
+                <Field label="Time zone" name="timezone" defaultValue={tenant.timezone} />
+              </Form>
+              {saved && <p role="status">Saved.</p>}
+            </section>
+          )}
+          {can("members.read") && <Team key={tenant.id} canManage={can("members.manage")} />}
+        </>
+      )}
+    </main>
+  );
+}
