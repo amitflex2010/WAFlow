@@ -3,9 +3,10 @@
 Multi-tenant WhatsApp automation platform for SMEs, starting with salons.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 3. Businesses can register, sign in and manage their team, isolated from each other.
+**Status:** Sprint 4. Businesses can register, sign in and manage their team, isolated from each other.
 A WhatsApp number can be connected (see
-[the runbook](docs/runbooks/connect-whatsapp.md)), webhooks are stored and messages can be sent. No automatic replies yet.
+[the runbook](docs/runbooks/connect-whatsapp.md)), incoming messages are kept as
+conversations, and messages are sent through a queue with delivery statuses. No automatic replies yet.
 
 ## Setup
 

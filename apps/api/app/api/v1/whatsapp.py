@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import require
 from app.core.context import TenantContext
-from app.schemas.whatsapp import AccountOut, MessageIn, MessageSent
-from app.services import whatsapp
+from app.schemas.whatsapp import AccountOut, MessageIn, MessageQueued
+from app.services import outbound, whatsapp
 
 router = APIRouter(prefix="/api/v1/whatsapp", tags=["whatsapp"])
 
@@ -25,14 +25,14 @@ def disconnect(account_id: uuid.UUID, context: TenantContext = Depends(require("
     whatsapp.disconnect(context, account_id)
 
 
-@router.post("/messages", status_code=201, response_model=MessageSent)
+@router.post("/messages", status_code=202, response_model=MessageQueued)
 def send_message(body: MessageIn, context: TenantContext = Depends(require("whatsapp.send"))):
     template = body.template if body.type == "template" else None
-    message_id = whatsapp.send(
+    message = outbound.queue_message(
         context,
         body.account_id,
         body.to,
-        text_body=body.text,
-        template=(template.name, template.language, template.parameters) if template else None,
+        body.text,
+        (template.name, template.language, template.parameters) if template else None,
     )
-    return MessageSent(provider_message_id=message_id)
+    return MessageQueued(message_id=message.id, status="queued")

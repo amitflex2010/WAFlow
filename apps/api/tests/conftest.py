@@ -11,6 +11,10 @@ from app.core.config import settings
 
 TABLES = ", ".join(
     [
+        "message_delivery_events",
+        "messages",
+        "conversations",
+        "contacts",
         "webhook_events",
         "whatsapp_accounts",
         "secrets",
@@ -147,6 +151,8 @@ class FakeMeta:
                     "quality_rating": "GREEN",
                 },
             )
+        if request.url.path.endswith("/subscribed_apps"):
+            return httpx.Response(200, json={"success": True})
         return httpx.Response(200, json={"messages": [{"id": f"wamid.{len(self.requests)}"}]})
 
 
@@ -170,3 +176,35 @@ def cheap_password_hashing():
     security._hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
     yield
     security._hasher = real
+
+
+class Jobs:
+    """Stands in for the broker: keeps what was queued until the test runs it."""
+
+    def __init__(self):
+        self.queued: list[tuple[str, tuple]] = []
+        self.broken = False
+
+    def publish(self, name, *ids, countdown=0):
+        if not self.broken:
+            self.queued.append((name, ids))
+        return not self.broken
+
+    def run(self):
+        """Run everything queued, including what those jobs queue, except delayed retries."""
+        from app.workers import tasks
+        from app.workers.celery_app import celery_app
+
+        assert tasks
+        batch, self.queued = self.queued, []
+        for name, ids in batch:
+            celery_app.tasks[name].run(*(str(i) for i in ids))
+
+
+@pytest.fixture(autouse=True)
+def jobs(monkeypatch):
+    from app.workers import queue
+
+    fake = Jobs()
+    monkeypatch.setattr(queue, "publish", fake.publish)
+    return fake
