@@ -8,7 +8,21 @@ from sqlalchemy import create_engine, text
 
 from app.core.config import settings
 
-TABLES = "webhook_events, whatsapp_accounts, secrets, audit_logs, email_tokens, auth_sessions, platform_admins, tenant_settings, tenant_users, users, tenants"
+TABLES = ", ".join(
+    [
+        "webhook_events",
+        "whatsapp_accounts",
+        "secrets",
+        "audit_logs",
+        "email_tokens",
+        "auth_sessions",
+        "platform_admins",
+        "tenant_settings",
+        "tenant_users",
+        "users",
+        "tenants",
+    ]
+)
 
 
 @pytest.fixture(scope="session")
