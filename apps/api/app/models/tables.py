@@ -144,3 +144,65 @@ class WebhookEvent(Base):
     payload: Mapped[dict] = mapped_column(JSONB)
     processing_status: Mapped[str]
     received_at: Mapped[datetime] = set_by_database()
+    processed_at: Mapped[datetime | None]
+    error_code: Mapped[str | None]
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None]
+    correlation_id: Mapped[str | None]
+
+
+class Contact(Base):
+    __tablename__ = "contacts"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    phone_e164: Mapped[str | None]
+    provider_user_id: Mapped[str | None]
+    display_name: Mapped[str | None]
+    consent_status: Mapped[str] = mapped_column(default="unknown")
+    consent_source: Mapped[str | None]
+    consent_updated_at: Mapped[datetime | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    contact_id: Mapped[uuid.UUID]
+    channel: Mapped[str] = mapped_column(default="whatsapp")
+    status: Mapped[str] = mapped_column(default="open")
+    assigned_user_id: Mapped[uuid.UUID | None]
+    last_message_at: Mapped[datetime | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    conversation_id: Mapped[uuid.UUID]
+    whatsapp_account_id: Mapped[uuid.UUID | None]
+    provider_message_id: Mapped[str | None]
+    direction: Mapped[str]
+    message_type: Mapped[str]
+    text_body: Mapped[str | None]
+    provider_status: Mapped[str | None]
+    source: Mapped[str]
+    detail: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None]
+    error_code: Mapped[str | None]
+    correlation_id: Mapped[str | None]
+    created_at: Mapped[datetime] = set_by_database()
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class MessageDeliveryEvent(Base):
+    __tablename__ = "message_delivery_events"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    provider_message_id: Mapped[str]
+    message_id: Mapped[uuid.UUID | None]
+    status: Mapped[str]
+    provider_timestamp: Mapped[datetime | None]
+    error_code: Mapped[str | None]

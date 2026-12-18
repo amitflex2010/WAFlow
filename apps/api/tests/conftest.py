@@ -11,6 +11,10 @@ from app.core.config import settings
 
 TABLES = ", ".join(
     [
+        "message_delivery_events",
+        "messages",
+        "conversations",
+        "contacts",
         "webhook_events",
         "whatsapp_accounts",
         "secrets",
