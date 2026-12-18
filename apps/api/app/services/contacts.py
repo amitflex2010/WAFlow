@@ -11,6 +11,18 @@ def lock(context: TenantContext, key: str) -> None:
     )
 
 
+def _share_consent(one: Contact, other: Contact) -> None:
+    """Two records turn out to be one person: what they said last about messages applies to both."""
+    known = [c for c in (one, other) if c.consent_updated_at]
+    if not known:
+        return
+    latest = max(known, key=lambda c: c.consent_updated_at)  # type: ignore[arg-type, return-value]
+    for contact in (one, other):
+        contact.consent_status = latest.consent_status
+        contact.consent_source = latest.consent_source
+        contact.consent_updated_at = latest.consent_updated_at
+
+
 def resolve(context: TenantContext, phone: str | None, user_id: str | None, name: str | None) -> Contact:
     """Find or create the contact. Either identity may be missing. The caller commits."""
     for key in sorted(k for k in (phone, user_id) if k):
@@ -23,6 +35,8 @@ def resolve(context: TenantContext, phone: str | None, user_id: str | None, name
 
     by_user, by_phone = find(Contact.provider_user_id, user_id), find(Contact.phone_e164, phone)
     contact = by_user or by_phone
+    if by_user and by_phone and by_user is not by_phone:
+        _share_consent(by_user, by_phone)
     if contact is None:
         contact = Contact(tenant_id=context.tenant_id, phone_e164=phone, provider_user_id=user_id)
         context.db.add(contact)

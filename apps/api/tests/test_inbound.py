@@ -189,3 +189,18 @@ def test_one_failed_publish_stops_the_rest_of_the_batch(client, jobs, numbers, m
 
     assert len(attempts) == 1
     assert len(rows(numbers["a"], "select * from webhook_events")) == 3
+
+
+def test_an_opt_out_follows_the_person_once_both_identities_are_seen(client, jobs, numbers):
+    # First they write without a phone number and say stop; we separately know them by phone.
+    post_webhook(client, "111", messages=[text_message("m1", "hi", user_id="IN.other", at=100)])
+    post_webhook(client, "111", messages=[text_message("m2", "stop", sender=None, at=200)])
+    jobs.run()
+    sql = "select consent_status from contacts where phone_e164 = '+919800000001'"
+    assert rows(numbers["a"], sql)[0][0] == "unknown"
+
+    # Now one message carries both, which tells us they are the same person.
+    post_webhook(client, "111", messages=[text_message("m3", "hello", at=300)])
+    jobs.run()
+
+    assert rows(numbers["a"], sql)[0][0] == "opted_out"
