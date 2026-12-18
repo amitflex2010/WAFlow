@@ -2,23 +2,12 @@
 
 import pytest
 from alembic import command
-from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
-
-
-@pytest.fixture(scope="module")
-def alembic_config():
-    assert settings.owner_database_url and settings.owner_database_url.endswith("_test")
-    return Config("alembic.ini")
-
-
-@pytest.fixture
-def migrated(alembic_config):
-    command.upgrade(alembic_config, "head")
 
 
 def engine_for(url):
@@ -36,7 +25,8 @@ def test_up_down_up(alembic_config):
     assert scalar(settings.owner_database_url, "select count(*) from alembic_version") == 0
 
     command.upgrade(alembic_config, "head")
-    assert scalar(settings.owner_database_url, "select version_num from alembic_version") == "0001"
+    head = ScriptDirectory.from_config(alembic_config).get_current_head()
+    assert scalar(settings.owner_database_url, "select version_num from alembic_version") == head
 
 
 def test_vector_extension_is_installed(migrated):
