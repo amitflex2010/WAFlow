@@ -81,7 +81,7 @@ def disconnect(context: TenantContext, account_id: uuid.UUID) -> None:
     context.db.commit()
 
 
-def _client(context: TenantContext, account: WhatsAppAccount) -> MetaClient:
+def client_for(context: TenantContext, account: WhatsAppAccount) -> MetaClient:
     if account.connection_status == "disconnected" or not account.access_token_secret_ref:
         raise ApiError(409, "whatsapp_disconnected", "This number is not connected.")
     try:
@@ -90,11 +90,15 @@ def _client(context: TenantContext, account: WhatsAppAccount) -> MetaClient:
         raise ApiError(409, "whatsapp_token_invalid", "The stored token cannot be used. Reconnect.") from None
 
 
+def mark_token_invalid(context: TenantContext, account: WhatsAppAccount, code: int | None) -> None:
+    account.connection_status = "token_invalid"
+    audit.by(context, "whatsapp.token_invalid", "whatsapp_account", account.id, code=code)
+
+
 def _failed(context: TenantContext, account: WhatsAppAccount, error: MetaError) -> ApiError:
     """Remember a dead token, and turn Meta's answer into ours."""
     if error.kind == "token_invalid":
-        account.connection_status = "token_invalid"
-        audit.by(context, "whatsapp.token_invalid", "whatsapp_account", account.id, code=error.code)
+        mark_token_invalid(context, account, error.code)
         context.db.commit()
     status, code, message = {
         "token_invalid": (409, "whatsapp_token_invalid", "Meta rejected the access token. Reconnect the number."),
@@ -112,7 +116,7 @@ def refresh_status(context: TenantContext, account_id: uuid.UUID) -> WhatsAppAcc
     if account.connection_status == "disconnected":
         return account
     try:
-        number = _client(context, account).get_phone_number(account.phone_number_id)
+        number = client_for(context, account).get_phone_number(account.phone_number_id)
     except MetaError as error:
         if error.kind != "token_invalid":
             raise _failed(context, account, error) from None
@@ -122,33 +126,3 @@ def refresh_status(context: TenantContext, account_id: uuid.UUID) -> WhatsAppAcc
     account.quality_status = number.get("quality_rating")
     context.db.commit()
     return account
-
-
-def send(
-    context: TenantContext,
-    account_id: uuid.UUID,
-    to: str,
-    *,
-    text_body: str | None = None,
-    template: tuple[str, str, list[str]] | None = None,
-) -> str:
-    """Send one message and return Meta's id for it. Commits. Message history arrives in Sprint 4."""
-    account = get_account(context, account_id)
-    client = _client(context, account)
-    try:
-        if template:
-            message_id = client.send_template(account.phone_number_id, to, *template)
-        else:
-            message_id = client.send_text(account.phone_number_id, to, text_body or "")
-    except MetaError as error:
-        raise _failed(context, account, error) from None
-    audit.by(
-        context,
-        "whatsapp.message_sent",
-        "whatsapp_account",
-        account.id,
-        provider_message_id=message_id,
-        type="template" if template else "text",
-    )
-    context.db.commit()
-    return message_id

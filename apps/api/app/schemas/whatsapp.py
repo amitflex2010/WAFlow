@@ -37,5 +37,6 @@ class MessageIn(BaseModel):
         return self
 
 
-class MessageSent(BaseModel):
-    provider_message_id: str
+class MessageQueued(BaseModel):
+    message_id: uuid.UUID
+    status: str

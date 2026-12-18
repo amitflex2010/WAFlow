@@ -25,9 +25,11 @@ _RETRYABLE = {"rate_limited", "unavailable"}
 class MetaError(Exception):
     """Deliberately carries no provider message: it may echo the request."""
 
-    def __init__(self, kind: str, code: int | None = None):
+    def __init__(self, kind: str, code: int | None = None, ambiguous: bool = False):
         super().__init__(f"{kind} (code {code})")
-        self.kind, self.code, self.retryable = kind, code, kind in _RETRYABLE
+        self.kind, self.code, self.retryable = kind, code, kind in _RETRYABLE and not ambiguous
+        # The request may have been acted on: sending it again could message someone twice.
+        self.ambiguous = ambiguous
 
 
 class MetaClient:
@@ -46,9 +48,14 @@ class MetaClient:
         try:
             with httpx.Client(**self._options) as http:
                 response = http.request(method, f"{number_id}{suffix}", **kwargs)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            raise MetaError("unavailable") from None  # nothing left this machine
+        except httpx.HTTPError:
+            raise MetaError("unavailable", ambiguous=True) from None
+        try:
             data = response.json()
-        except (httpx.HTTPError, ValueError):
-            raise MetaError("unavailable") from None
+        except ValueError:
+            raise MetaError("unavailable", ambiguous=response.status_code < 500) from None
         if response.is_success:
             return data
         error = data.get("error", {}) if isinstance(data, dict) else {}
@@ -62,7 +69,7 @@ class MetaClient:
         try:
             return data["messages"][0]["id"]
         except (KeyError, IndexError, TypeError):
-            raise MetaError("unavailable") from None
+            raise MetaError("unavailable", ambiguous=True) from None
 
     def send_text(self, phone_number_id: str, to: str, body: str) -> str:
         return self._send(phone_number_id, to, {"type": "text", "text": {"body": body}})

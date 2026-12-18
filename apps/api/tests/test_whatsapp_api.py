@@ -42,7 +42,7 @@ def test_accounts_are_listed_without_any_token(client, account):
     assert "EAAG" not in response.text and "secret" not in response.text
 
 
-def test_a_text_and_a_template_are_sent(client, account, meta, owner_engine):
+def test_a_text_and_a_template_are_queued_then_sent(client, account, meta, jobs, owner_engine):
     first = send(client, account)
     second = send(
         client,
@@ -52,11 +52,12 @@ def test_a_text_and_a_template_are_sent(client, account, meta, owner_engine):
         template={"name": "hello", "language": "en_US", "parameters": ["A"]},
     )
 
-    assert (first.status_code, second.status_code) == (201, 201)
-    assert first.json()["provider_message_id"].startswith("wamid.")
+    assert (first.status_code, second.status_code) == (202, 202)
+    assert first.json()["status"] == "queued" and first.json()["message_id"]
+    jobs.run()
     assert json.loads(meta.requests[-1].content)["template"]["name"] == "hello"
     log = audit_rows(owner_engine, client)
-    assert first.json()["provider_message_id"] in log
+    assert "whatsapp.message_queued" in log
     assert TO not in log and "Hello" not in log
 
 
@@ -69,25 +70,6 @@ def test_bad_messages_are_refused_before_meta_is_called(client, account, meta, c
 
     assert send(client, account, **change).status_code == 422
     assert len(meta.requests) == calls
-
-
-@pytest.mark.parametrize(
-    "failure, status, code",
-    [
-        ((400, 131047), 409, "outside_service_window"),
-        ((429, 130429), 429, "whatsapp_rate_limited"),
-        ((500, 1), 502, "whatsapp_unavailable"),
-        ((400, 100), 422, "whatsapp_rejected"),
-        ((401, 190), 409, "whatsapp_token_invalid"),
-    ],
-)
-def test_provider_failures_are_explained(client, account, meta, failure, status, code):
-    meta.error = failure
-
-    response = send(client, account)
-
-    assert (response.status_code, response.json()["code"]) == (status, code)
-    assert "EAAG" not in response.text
 
 
 def test_an_expired_token_is_remembered(client, account, meta):
@@ -122,7 +104,7 @@ def test_another_business_cannot_use_the_account(client, account, register, logi
 
 
 @pytest.mark.parametrize(
-    "role, read, send_, manage", [("manager", 200, 201, 403), ("agent", 403, 201, 403), ("viewer", 403, 403, 403)]
+    "role, read, send_, manage", [("manager", 200, 202, 403), ("agent", 403, 202, 403), ("viewer", 403, 403, 403)]
 )
 def test_roles(client, account, outbox, role, read, send_, manage):
     client.post("/api/v1/tenant/invitations", json={"email": "p@example.com", "role": role})
