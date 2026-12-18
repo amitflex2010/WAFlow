@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import Cookie, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -7,7 +9,7 @@ from app.core.correlation import correlation_id
 from app.core.db import get_db, set_context
 from app.core.errors import ApiError
 from app.core.permissions import permissions_for
-from app.models.tables import AuthSession, Tenant, TenantUser, User
+from app.models.tables import AuthSession, PlatformAdmin, Tenant, TenantUser, User
 from app.services import sessions
 
 ACCESS_COOKIE = "waflow_access"
@@ -67,3 +69,10 @@ def require(permission: str):
         return context
 
     return dependency
+
+
+def require_platform_admin(session: AuthSession = Depends(current_session), db: Session = Depends(get_db)) -> uuid.UUID:
+    """Platform routes need this, never a tenant role. Returns the administrator's user id."""
+    if db.get(PlatformAdmin, session.user_id) is None:
+        raise ApiError(403, "forbidden", "Platform administrators only.")
+    return session.user_id
