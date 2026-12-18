@@ -1,39 +1,126 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
-function answer(status: number, body: unknown) {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
+function reply(status: number, body?: unknown) {
+  return new Response(body === undefined ? null : JSON.stringify(body), { status });
 }
 
-test("says the API is ready when every check passes", async () => {
-  answer(200, { database: true, redis: true });
-
-  render(<App />);
-
-  expect(await screen.findByText("API ready")).toBeTruthy();
+const tenant = { id: "t1", name: "Asha Salon", industry: "salon", status: "active", timezone: "Asia/Kolkata" };
+const me = (permissions: string[]) => ({
+  user: { id: "u1", email: "asha@example.com", full_name: "Asha" },
+  active_tenant_id: "t1",
+  memberships: [{ tenant_id: "t1", name: "Asha Salon", role: "owner", status: "active" }],
+  permissions,
+  is_platform_admin: false,
 });
 
-test("names the check that failed", async () => {
-  answer(503, { database: false, redis: true });
+function server(routes: Record<string, () => Response>) {
+  const mock = vi.fn(async (url: string, init?: RequestInit) => {
+    const route = routes[`${init?.method ?? "GET"} ${url.replace("/api/v1", "")}`];
+    return route ? route() : reply(401, { code: "unauthenticated", message: "Sign in to continue." });
+  });
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
 
-  render(<App />);
-
-  expect(await screen.findByText("API not ready: database")).toBeTruthy();
+const workspace = (permissions: string[]) => ({
+  "GET /auth/me": () => reply(200, me(permissions)),
+  "GET /tenant": () => reply(200, tenant),
+  "GET /tenant/members": () =>
+    reply(200, [{ id: "m1", email: "asha@example.com", full_name: "Asha", role: "owner", status: "active" }]),
+  "GET /tenant/invitations": () => reply(200, []),
 });
 
-test("says the API is unreachable when the request fails", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+beforeEach(() => window.history.pushState({}, "", "/"));
 
+test("signing in opens the workspace", async () => {
+  let signedIn = false;
+  server({
+    ...workspace(["tenant.read"]),
+    "GET /auth/me": () => (signedIn ? reply(200, me(["tenant.read"])) : reply(401, { code: "unauthenticated" })),
+    "POST /auth/login": () => {
+      signedIn = true;
+      return reply(204);
+    },
+  });
   render(<App />);
+  const user = userEvent.setup();
 
-  expect(await screen.findByText("API unreachable")).toBeTruthy();
+  await user.type(await screen.findByLabelText("Email"), "asha@example.com");
+  await user.type(screen.getByLabelText("Password"), "correct horse battery");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(await screen.findByRole("heading", { name: "Asha Salon" })).toBeTruthy();
 });
 
-test("says the API is unreachable when the proxy answers with an error page", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Bad Gateway", { status: 502 })));
+test("registering sends the business details and opens the workspace", async () => {
+  let registered = false;
+  const fetch = server({
+    ...workspace(["tenant.read"]),
+    "GET /auth/me": () => (registered ? reply(200, me(["tenant.read"])) : reply(401, { code: "unauthenticated" })),
+    "POST /auth/register": () => {
+      registered = true;
+      return reply(201, {});
+    },
+  });
+  render(<App />);
+  const user = userEvent.setup();
 
+  await user.click(await screen.findByRole("button", { name: "Create a business account" }));
+  await user.type(screen.getByLabelText("Your name"), "Asha");
+  await user.type(screen.getByLabelText("Business name"), "Asha Salon");
+  await user.type(screen.getByLabelText("Email"), "asha@example.com");
+  await user.type(screen.getByLabelText("Password"), "correct horse battery");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+
+  expect(await screen.findByRole("heading", { name: "Asha Salon" })).toBeTruthy();
+  const sent = fetch.mock.calls.find(([url]) => url === "/api/v1/auth/register");
+  expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ business_name: "Asha Salon", industry: "salon" });
+});
+
+test("team controls appear only for people who manage members", async () => {
+  server(workspace(["tenant.read", "members.read"]));
   render(<App />);
 
-  expect(await screen.findByText("API unreachable")).toBeTruthy();
+  expect(await screen.findByText("asha@example.com")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save business" })).toBeNull();
+});
+
+test("an owner can invite and sees the confirmation", async () => {
+  server({
+    ...workspace(["tenant.read", "members.read", "members.manage"]),
+    "POST /tenant/invitations": () => reply(201, {}),
+  });
+  render(<App />);
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("Invite by email"), "ravi@example.com");
+  await user.click(screen.getByRole("button", { name: "Send invitation" }));
+
+  expect(await screen.findByText("Invitation sent to ravi@example.com.")).toBeTruthy();
+});
+
+test("a fault is shown as a fault, not as signed out", async () => {
+  server({ "GET /auth/me": () => reply(502) });
+  render(<App />);
+
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+});
+
+test("a reset link opens the new password screen and confirms", async () => {
+  window.history.pushState({}, "", "/reset-password?token=abc");
+  const fetch = server({ "POST /auth/reset-password": () => reply(204) });
+  render(<App />);
+  const user = userEvent.setup();
+
+  await user.type(screen.getByLabelText("New password"), "a brand new passphrase");
+  await user.click(screen.getByRole("button", { name: "Save password" }));
+
+  expect(await screen.findByText("Password changed. You can sign in now.")).toBeTruthy();
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
 });

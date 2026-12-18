@@ -10,3 +10,52 @@ main {
   margin: 0 auto;
   padding: 2rem 1rem;
 }
+
+header,
+li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+header {
+  justify-content: flex-end;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e3e3e3;
+}
+
+form,
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+form {
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+input,
+select,
+button {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+[role="alert"] {
+  color: #a4161a;
+}
