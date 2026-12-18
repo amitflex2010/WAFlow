@@ -1,5 +1,54 @@
 # WAFlow AI
 
 Multi-tenant WhatsApp automation platform for SMEs, starting with salons.
+The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-See `WAFlow_AI_Implementation_Blueprint.md` for the product and sprint plan.
+**Status:** Sprint 1 (foundation). There is no login, tenancy or WhatsApp yet.
+
+## Setup
+
+Needs Docker with Compose. Nothing else has to be installed.
+
+```bash
+cp .env.example .env
+docker compose up -d --build --wait
+```
+
+| What | Address |
+|---|---|
+| Web | http://localhost:5200 |
+| API docs | http://localhost:8020/docs |
+| Liveness / readiness | http://localhost:8020/health/live, `/health/ready` |
+| PostgreSQL | localhost:5450 |
+| Redis | localhost:6400 |
+
+`docker compose logs -f api worker` follows the logs. `docker compose down` stops the stack and keeps the data.
+
+## Tests and checks
+
+```bash
+docker compose run --rm test                       # backend tests, on the waflow_test database
+docker compose run --rm test sh -c "ruff check . && ruff format --check . && mypy app migrations tests"
+docker compose exec web sh -c "npm run lint && npm run build && npm test"
+```
+
+## Database changes
+
+The `migrate` service applies migrations on every start. To run them again: `docker compose run --rm migrate`.
+
+`waflow_owner` owns the schema and runs migrations. The application connects as `waflow_app`, which owns nothing
+and cannot bypass row-level security. These roles are created by `infra/docker/postgres-init.sh`, which only runs
+on an empty database volume.
+
+## After changing dependencies
+
+- Python: `docker compose build api`, then `docker compose up -d --wait`.
+- Web: `docker compose build web`, then `docker compose up -d --wait --renew-anon-volumes`; if the old packages are
+  still there, remove the `waflow_web-modules` volume.
+
+## Layout
+
+- `apps/api` FastAPI application, Celery worker, Alembic migrations, tests
+- `apps/web` React and TypeScript
+- `infra/docker` Dockerfiles and database initialisation
+- `docs` architecture, decisions and sprint plans
