@@ -3,8 +3,9 @@
 Multi-tenant WhatsApp automation platform for SMEs, starting with salons.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 2. Businesses can register, sign in and manage their team, isolated from each other.
-There is no WhatsApp connection yet.
+**Status:** Sprint 3. Businesses can register, sign in and manage their team, isolated from each other.
+A WhatsApp number can be connected (see
+[the runbook](docs/runbooks/connect-whatsapp.md)), webhooks are stored and messages can be sent. No automatic replies yet.
 
 ## Setup
 
@@ -39,6 +40,10 @@ docker compose run --rm migrate python -m app.cli grant-platform-admin you@examp
 ```
 
 `revoke-platform-admin` removes it.
+
+## WhatsApp settings
+
+`ENCRYPTION_KEY`, `META_APP_SECRET` and `META_VERIFY_TOKEN` in `.env`; see `.env.example`.
 
 ## Tests and checks
 

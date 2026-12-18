@@ -157,3 +157,16 @@ def meta(monkeypatch):
     fake = FakeMeta()
     monkeypatch.setattr(meta_client, "default_transport", httpx.MockTransport(fake.handle))
     return fake
+
+
+@pytest.fixture(scope="session", autouse=True)
+def cheap_password_hashing():
+    """Hashing is deliberately slow; tests register dozens of people."""
+    from argon2 import PasswordHasher
+
+    from app.core import security
+
+    real = security._hasher
+    security._hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
+    yield
+    security._hasher = real
