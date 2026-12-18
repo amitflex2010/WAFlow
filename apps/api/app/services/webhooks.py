@@ -5,6 +5,7 @@ Nothing here logs payloads or numbers.
 
 import hashlib
 import hmac
+import uuid
 from collections.abc import Iterator
 from typing import Any
 
@@ -12,8 +13,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.correlation import correlation_id
 from app.core.db import set_context
 from app.models.tables import WebhookEvent
+from app.workers import queue
 
 
 def signature_matches(secret: str, body: bytes, header: str) -> bool:
@@ -71,26 +74,37 @@ def split(payload: dict) -> Iterator[tuple[str | None, str, str | None, str | No
 
 
 def store(db: Session, payload: dict) -> None:
-    """Persist every event once. Commits."""
+    """Persist every event once, commit, then queue the new ones."""
+    accepted: list[tuple[uuid.UUID, uuid.UUID]] = []
     for number, event_type, key, provider_id, part in split(_clean(payload)):
         tenant_id = db.execute(text("select whatsapp_tenant(:n)"), {"n": number}).scalar() if number else None
         if tenant_id is not None:
             set_context(db, tenant_id=tenant_id)
+        event_id = uuid.uuid4()
+        wanted = event_type in ("message", "status")
+        status = "unresolved" if tenant_id is None and number else "received" if wanted and tenant_id else "ignored"
         try:
             with db.begin_nested():
                 db.add(
                     WebhookEvent(
+                        id=event_id,
+                        correlation_id=correlation_id()[:64] or None,
                         dedupe_key=key,
                         provider_event_id=provider_id[:200] if provider_id else None,
                         phone_number_id=number,
                         tenant_id=tenant_id,
                         event_type=event_type,
                         payload=part,
-                        processing_status="received" if tenant_id else "unresolved",
+                        processing_status=status,
                     )
                 )
         except IntegrityError as error:
             # Meta sends the same event again until it hears from us.
             if getattr(error.orig, "sqlstate", None) != "23505":
                 raise
+        else:
+            if tenant_id is not None and status == "received":
+                accepted.append((event_id, tenant_id))
     db.commit()
+    for event_id, tenant_id in accepted:
+        queue.publish("inbound.process_event", event_id, tenant_id)
