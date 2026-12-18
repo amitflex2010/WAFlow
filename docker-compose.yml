@@ -109,6 +109,26 @@ services:
       redis:
         condition: service_healthy
 
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+    image: waflow-web
+    volumes:
+      - ./apps/web:/app
+      - web-modules:/app/node_modules
+    ports:
+      - "127.0.0.1:5200:5200"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5200/"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 2s
+      retries: 5
+    depends_on:
+      - api
+
 volumes:
   db-data:
   redis-data:
+  web-modules:
