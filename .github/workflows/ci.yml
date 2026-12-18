@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Runs through docker compose, so CI has the same database roles and images as a developer machine.
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose build api
+      - run: docker compose run --rm test sh -c "ruff check . && ruff format --check . && mypy app migrations tests && pytest -q"
+      - name: The whole stack starts and reports healthy
+        run: docker compose up -d --build --wait
+      - if: failure()
+        run: docker compose logs --tail 100
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
