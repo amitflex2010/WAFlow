@@ -1,5 +1,24 @@
 name: waflow
 
+# What the running API gets. It never receives the schema owner's password.
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://waflow_app:${DB_APP_PASSWORD:?copy .env.example to .env}@postgres:5432/waflow
+  REDIS_URL: redis://redis:6379/0
+
+x-api: &api
+  build:
+    context: .
+    dockerfile: infra/docker/api.Dockerfile
+  image: waflow-api
+
+x-ready: &ready
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  migrate:
+    condition: service_completed_successfully
+
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -29,12 +48,53 @@ services:
       interval: 3s
       retries: 30
 
+  migrate:
+    <<: *api
+    volumes:
+      - ./apps/api:/srv
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *app-env
+      OWNER_DATABASE_URL: postgresql+psycopg://waflow_owner:${DB_OWNER_PASSWORD:?copy .env.example to .env}@postgres:5432/waflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    volumes:
+      - ./apps/api:/srv
+    environment: *app-env
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/srv/app", "--no-access-log"]
+    ports:
+      - "127.0.0.1:8020:8000"
+    depends_on: *ready
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 10s
+      start_period: 20s
+      start_interval: 2s
+      retries: 5
+
+  # Also runs Celery Beat (-B) until the scheduler needs its own process.
+  worker:
+    <<: *api
+    volumes:
+      - ./apps/api:/srv
+    environment: *app-env
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "2", "--loglevel", "info"]
+    depends_on: *ready
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 15s
+      start_period: 30s
+      start_interval: 3s
+      retries: 3
+
   # Backend tests: docker compose run --rm test
   test:
-    build:
-      context: .
-      dockerfile: infra/docker/api.Dockerfile
-    image: waflow-api
+    <<: *api
     profiles: ["test"]
     volumes:
       - ./apps/api:/srv
