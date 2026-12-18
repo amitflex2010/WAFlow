@@ -1,0 +1,54 @@
+name: waflow
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?copy .env.example to .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?copy .env.example to .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./infra/docker/postgres-init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    ports:
+      - "127.0.0.1:5450:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6400:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 30
+
+  # Backend tests: docker compose run --rm test
+  test:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    image: waflow-api
+    profiles: ["test"]
+    volumes:
+      - ./apps/api:/srv
+    command: ["pytest", "-q"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://waflow_app:${DB_APP_PASSWORD:?}@postgres:5432/waflow_test
+      OWNER_DATABASE_URL: postgresql+psycopg://waflow_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/waflow_test
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  redis-data:
