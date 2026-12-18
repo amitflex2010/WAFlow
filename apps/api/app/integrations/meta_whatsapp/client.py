@@ -32,19 +32,20 @@ class MetaError(Exception):
 
 class MetaClient:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None):
-        self._client = httpx.Client(
-            base_url=f"{settings.meta_graph_api_base_url}/{settings.meta_graph_api_version}/",
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=10,
-            transport=transport or default_transport,
-        )
+        self._options: dict[str, Any] = {
+            "base_url": f"{settings.meta_graph_api_base_url}/{settings.meta_graph_api_version}/",
+            "headers": {"Authorization": f"Bearer {token}"},
+            "timeout": 10,
+            "transport": transport or default_transport,
+        }
 
     def _call(self, method: str, number_id: str, suffix: str = "", **kwargs: Any) -> dict:
         # The id goes into the URL, so nothing but digits is allowed.
         if not re.fullmatch(r"\d{1,64}", number_id):
             raise MetaError("rejected")
         try:
-            response = self._client.request(method, f"{number_id}{suffix}", **kwargs)
+            with httpx.Client(**self._options) as http:
+                response = http.request(method, f"{number_id}{suffix}", **kwargs)
             data = response.json()
         except (httpx.HTTPError, ValueError):
             raise MetaError("unavailable") from None

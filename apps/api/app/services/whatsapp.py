@@ -31,10 +31,14 @@ def get_account(context: TenantContext, account_id: uuid.UUID) -> WhatsAppAccoun
     return account
 
 
+def _live_owner(context: TenantContext, phone_number_id: str) -> uuid.UUID | None:
+    return context.db.execute(text("select whatsapp_tenant(:n)"), {"n": phone_number_id}).scalar()
+
+
 def connect(context: TenantContext, waba_id: str, phone_number_id: str, token: str) -> WhatsAppAccount:
     """Store a number after Meta confirms the token can read it. Commits."""
     number = MetaClient(token).get_phone_number(phone_number_id)
-    owner = context.db.execute(text("select whatsapp_tenant(:n)"), {"n": phone_number_id}).scalar()
+    owner = _live_owner(context, phone_number_id)
     if owner is not None and owner != context.tenant_id:
         raise NumberInUse
 
@@ -53,8 +57,9 @@ def connect(context: TenantContext, waba_id: str, phone_number_id: str, token: s
     account.business_name = str(number.get("verified_name", ""))[:200]
     account.quality_status = number.get("quality_rating")
     account.connection_status = "connected"
-    account.access_token_secret_ref = secrets.store(context, token)
     try:
+        # Storing the secret flushes, so a clash on the number can surface from either line.
+        account.access_token_secret_ref = secrets.store(context, token)
         context.db.flush()
     except IntegrityError as error:
         if getattr(error.orig, "sqlstate", None) != "23505":

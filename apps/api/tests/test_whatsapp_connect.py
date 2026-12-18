@@ -84,3 +84,12 @@ def test_the_command_refuses_an_unknown_business(clean, meta, monkeypatch):
 
     with pytest.raises(SystemExit, match="No business"):
         cli.main(["connect-whatsapp", "nobody", "--waba-id", "900", "--phone-number-id", "555"])
+
+
+def test_losing_a_race_for_a_number_is_reported_the_same_way(two_tenants, meta, monkeypatch):
+    connect(two_tenants["a"][0])
+    # As if the other business connected between our check and our write.
+    monkeypatch.setattr(whatsapp, "_live_owner", lambda context, number: None)
+
+    with pytest.raises(whatsapp.NumberInUse):
+        connect(two_tenants["b"][0])
