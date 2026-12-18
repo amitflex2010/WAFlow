@@ -108,3 +108,39 @@ class AuditLog(Base):
     correlation_id: Mapped[str | None]
     detail: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
     created_at: Mapped[datetime] = set_by_database()
+
+
+class Secret(Base):
+    __tablename__ = "secrets"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    ciphertext: Mapped[str]
+
+
+class WhatsAppAccount(Base):
+    __tablename__ = "whatsapp_accounts"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    waba_id: Mapped[str]
+    phone_number_id: Mapped[str]
+    display_phone_number: Mapped[str]
+    business_name: Mapped[str]
+    access_token_secret_ref: Mapped[str | None]
+    connection_status: Mapped[str]
+    quality_status: Mapped[str | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class WebhookEvent(Base):
+    __tablename__ = "webhook_events"
+    # A row with no tenant cannot be read back, so the insert must not ask for it.
+    __mapper_args__ = {"eager_defaults": False}
+    id: Mapped[uuid.UUID] = primary_id()
+    dedupe_key: Mapped[str | None]
+    provider_event_id: Mapped[str | None]
+    phone_number_id: Mapped[str | None]
+    tenant_id: Mapped[uuid.UUID | None]
+    event_type: Mapped[str]
+    payload: Mapped[dict] = mapped_column(JSONB)
+    processing_status: Mapped[str]
+    received_at: Mapped[datetime] = set_by_database()
