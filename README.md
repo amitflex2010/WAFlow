@@ -3,7 +3,8 @@
 Multi-tenant WhatsApp automation platform for SMEs, starting with salons.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 1 (foundation). There is no login, tenancy or WhatsApp yet.
+**Status:** Sprint 2. Businesses can register, sign in and manage their team, isolated from each other.
+There is no WhatsApp connection yet.
 
 ## Setup
 
@@ -19,10 +20,25 @@ docker compose up -d --build --wait
 | Web | http://localhost:5200 |
 | API docs | http://localhost:8020/docs |
 | Liveness / readiness | http://localhost:8020/health/live, `/health/ready` |
+| Development mail (invitations, password resets) | http://localhost:8040 |
 | PostgreSQL | localhost:5450 |
 | Redis | localhost:6400 |
 
 `docker compose logs -f api worker` follows the logs. `docker compose down` stops the stack and keeps the data.
+
+Open the web address as `localhost`, not `127.0.0.1`: requests from other origins are refused.
+If you copied `.env` before Sprint 2, add the new lines from `.env.example`.
+
+## Platform administrator
+
+Platform routes (`/api/v1/platform/...`) need an administrator, which only this command can create.
+Register the account first, then:
+
+```bash
+docker compose run --rm migrate python -m app.cli grant-platform-admin you@example.com
+```
+
+`revoke-platform-admin` removes it.
 
 ## Tests and checks
 
