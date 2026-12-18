@@ -107,4 +107,5 @@ def store(db: Session, payload: dict) -> None:
                 accepted.append((event_id, tenant_id))
     db.commit()
     for event_id, tenant_id in accepted:
-        queue.publish("inbound.process_event", event_id, tenant_id)
+        if not queue.publish("inbound.process_event", event_id, tenant_id):
+            break  # waiting on a dead broker once per event would time Meta out; the sweeper takes the rest

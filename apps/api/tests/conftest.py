@@ -188,6 +188,7 @@ class Jobs:
     def publish(self, name, *ids, countdown=0):
         if not self.broken:
             self.queued.append((name, ids))
+        return not self.broken
 
     def run(self):
         """Run everything queued, including what those jobs queue, except delayed retries."""

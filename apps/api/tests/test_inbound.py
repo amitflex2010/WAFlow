@@ -172,3 +172,15 @@ def test_senders_batched_together_keep_their_own_names(client, jobs, numbers):
 
     names = rows(numbers["a"], "select phone_e164, display_name from contacts order by phone_e164")
     assert [tuple(r) for r in names] == [("+919800000001", "Asha"), ("+919800000002", "Bina")]
+
+
+def test_one_failed_publish_stops_the_rest_of_the_batch(client, jobs, numbers, monkeypatch):
+    from app.workers import queue
+
+    attempts = []
+    monkeypatch.setattr(queue, "publish", lambda *args, **kwargs: attempts.append(args) or False)
+
+    post_webhook(client, "111", messages=[text_message("m1"), text_message("m2"), text_message("m3")])
+
+    assert len(attempts) == 1
+    assert len(rows(numbers["a"], "select * from webhook_events")) == 3
