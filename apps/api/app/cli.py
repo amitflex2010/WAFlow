@@ -33,7 +33,9 @@ def connect_whatsapp(slug: str, waba_id: str, phone_number_id: str) -> None:
     """Assisted connection for pilots. The token is never an argument, so it stays out of shell history."""
     token = os.environ.get("META_ACCESS_TOKEN") or getpass.getpass("Meta access token: ")
     with owner_session() as db:
-        tenant = db.scalar(select(Tenant).where(Tenant.slug == slug, Tenant.status.not_in(("cancelled", "deleted"))))
+        tenant = db.scalar(
+            select(Tenant).where(Tenant.slug == slug.lower(), Tenant.status.not_in(("cancelled", "deleted")))
+        )
         if tenant is None:
             raise SystemExit("No business has that slug.")
         set_context(db, tenant_id=tenant.id)

@@ -37,10 +37,13 @@ def _live_owner(context: TenantContext, phone_number_id: str) -> uuid.UUID | Non
 
 def connect(context: TenantContext, waba_id: str, phone_number_id: str, token: str) -> WhatsAppAccount:
     """Store a number after Meta confirms the token can read it. Commits."""
-    number = MetaClient(token).get_phone_number(phone_number_id)
+    client = MetaClient(token)
+    number = client.get_phone_number(phone_number_id)
     owner = _live_owner(context, phone_number_id)
     if owner is not None and owner != context.tenant_id:
         raise NumberInUse
+    # Without this Meta sends us nothing, so a number that cannot subscribe is not stored.
+    client.subscribe_app(waba_id)
 
     account = context.db.scalar(
         select(WhatsAppAccount).where(

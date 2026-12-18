@@ -81,6 +81,10 @@ class MetaClient:
             template["components"] = [{"type": "body", "parameters": values}]
         return self._send(phone_number_id, to, {"type": "template", "template": template})
 
+    def subscribe_app(self, waba_id: str) -> None:
+        """Ask Meta to send this business account's events to the app the token belongs to."""
+        self._call("POST", waba_id, "/subscribed_apps")
+
     def get_phone_number(self, phone_number_id: str) -> dict:
         fields = "display_phone_number,verified_name,quality_rating"
         return self._call("GET", phone_number_id, params={"fields": fields})

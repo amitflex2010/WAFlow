@@ -151,6 +151,8 @@ class FakeMeta:
                     "quality_rating": "GREEN",
                 },
             )
+        if request.url.path.endswith("/subscribed_apps"):
+            return httpx.Response(200, json={"success": True})
         return httpx.Response(200, json={"messages": [{"id": f"wamid.{len(self.requests)}"}]})
 
 
