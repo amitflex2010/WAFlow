@@ -133,6 +133,7 @@ def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
         raise ApiError(400, "invalid_link", "This link is invalid or has expired. Ask for a new one.")
     user.password_hash = hash_password(body.password)
     sessions.revoke_all(db, user.id)
+    tokens.expire_unused(db, tokens.PASSWORD_RESET, user.email)
     throttle.clear("login", user.email)
     audit.record(db, "auth.password_reset", actor_id=user.id, resource_type="user", resource_id=user.id)
     db.commit()

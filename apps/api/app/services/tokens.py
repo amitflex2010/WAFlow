@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.security import digest, new_token
@@ -53,6 +53,16 @@ def consume(db: Session, token: str, purpose: str) -> EmailToken | None:
     if row is not None:
         row.used_at = datetime.now(UTC)
     return row
+
+
+def expire_unused(db: Session, purpose: str, email: str, tenant_id: uuid.UUID | None = None) -> None:
+    """Kill the other links of this kind for this address. Given a tenant, only that tenant's."""
+    statement = update(EmailToken).where(
+        EmailToken.purpose == purpose, EmailToken.email == email, EmailToken.used_at.is_(None)
+    )
+    if tenant_id is not None:
+        statement = statement.where(EmailToken.tenant_id == tenant_id)
+    db.execute(statement.values(expires_at=func.now()))
 
 
 def recent(db: Session, purpose: str, email: str, since: timedelta, tenant_id: uuid.UUID | None = None) -> int:

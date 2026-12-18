@@ -154,3 +154,33 @@ def test_unknown_member_is_not_found(client, register, login):
     login()
 
     assert client.delete(f"{TENANT}/members/{uuid.uuid4()}").status_code == 404
+
+
+def test_a_second_invitation_dies_when_the_first_is_accepted(client, register, login, outbox):
+    register("owner@example.com")
+    login("owner@example.com")
+    first = invite(client, outbox, "a@example.com", "agent")
+    second = invite(client, outbox, "a@example.com", "admin")
+    assert join(client, first).status_code == 204
+
+    login("a@example.com")
+    assert client.post("/api/v1/auth/accept-invitation", json={"token": second}).status_code == 400
+    login("owner@example.com")
+    assert client.get(f"{TENANT}/invitations").json() == []
+
+
+def test_a_removed_member_cannot_rejoin_with_an_old_link(client, register, login, outbox):
+    register("owner@example.com")
+    register("ravi@example.com", "Ravi Salon")
+    login("owner@example.com")
+    link = invite(client, outbox, "ravi@example.com", "agent")
+    # Ravi is added by another route, then removed while the first link is still unused.
+    newer = invite(client, outbox, "ravi@example.com", "agent")
+    login("ravi@example.com")
+    assert client.post("/api/v1/auth/accept-invitation", json={"token": newer}).status_code == 204
+    login("owner@example.com")
+    member = next(m for m in client.get(f"{TENANT}/members").json() if m["email"] == "ravi@example.com")
+    assert client.delete(f"{TENANT}/members/{member['id']}").status_code == 204
+
+    login("ravi@example.com")
+    assert client.post("/api/v1/auth/accept-invitation", json={"token": link}).status_code == 400

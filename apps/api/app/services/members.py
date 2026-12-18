@@ -46,6 +46,8 @@ def change_role(context: TenantContext, member_id: uuid.UUID, role: str) -> None
 def remove(context: TenantContext, member_id: uuid.UUID) -> None:
     owners, membership = _locked(context, member_id)
     _guard(context, owners, membership.role, None)
+    email = context.db.get_one(User, membership.user_id).email
+    tokens.expire_unused(context.db, tokens.INVITATION, email, context.tenant_id)
     context.db.delete(membership)
     audit.by(context, "member.removed", "member", member_id, role=membership.role)
     context.db.commit()
@@ -89,4 +91,5 @@ def join(context: TenantContext, user: User, role: str) -> None:
         raise ApiError(409, "already_member", "You are already a member of this business.")
     membership = TenantUser(id=uuid.uuid4(), tenant_id=context.tenant_id, user_id=user.id, role=role)
     context.db.add(membership)
+    tokens.expire_unused(context.db, tokens.INVITATION, user.email, context.tenant_id)
     audit.by(context, "member.joined", "member", membership.id, role=role)

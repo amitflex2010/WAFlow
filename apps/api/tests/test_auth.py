@@ -219,3 +219,16 @@ def test_sign_in_events_are_audited(client, register, login, outbox, owner_engin
 @pytest.mark.parametrize("name", ["Asia/Calcutta", "Asia/Kolkata", "US/Eastern"])
 def test_the_timezone_names_browsers_send_are_accepted(client, name):
     assert client.post(f"{AUTH}/register", json=registration(timezone=name)).status_code == 201
+
+
+def test_older_reset_links_stop_working_after_a_reset(client, register, outbox):
+    register()
+    client.post(f"{AUTH}/forgot-password", json={"email": "asha@example.com"})
+    older = reset_token(outbox)
+    client.post(f"{AUTH}/forgot-password", json={"email": "asha@example.com"})
+    newer = reset_token(outbox)
+    client.post(f"{AUTH}/reset-password", json={"token": newer, "password": "a brand new passphrase"})
+
+    response = client.post(f"{AUTH}/reset-password", json={"token": older, "password": "someone elses choice"})
+
+    assert response.status_code == 400
