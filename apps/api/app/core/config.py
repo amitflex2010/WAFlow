@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     mail_from: str = "WAFlow AI <no-reply@waflow.local>"
     app_url: str = "http://localhost:5200"
 
+    # Encrypts stored provider tokens. Production keeps them in a secrets manager instead.
+    encryption_key: str = ""
+    meta_app_secret: str = ""
+    meta_verify_token: str = ""
+    meta_graph_api_version: str = "v27.0"
+    meta_graph_api_base_url: str = "https://graph.facebook.com"
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def split_origins(cls, value):

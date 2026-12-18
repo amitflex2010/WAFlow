@@ -9,6 +9,9 @@ PERMISSIONS = frozenset(
         "members.read",
         "members.manage",
         "audit.read",
+        "whatsapp.read",
+        "whatsapp.send",
+        "whatsapp.manage",
     }
 )
 
@@ -17,8 +20,8 @@ _READ = frozenset({"tenant.read", "settings.read"})
 ROLES: dict[str, frozenset[str]] = {
     "owner": PERMISSIONS,
     "admin": PERMISSIONS,
-    "manager": _READ | {"members.read"},
-    "agent": _READ,
+    "manager": _READ | {"members.read", "whatsapp.read", "whatsapp.send"},
+    "agent": _READ | {"whatsapp.send"},
     "viewer": _READ,
 }
 
