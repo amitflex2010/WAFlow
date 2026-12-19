@@ -31,7 +31,7 @@ function Usage({ found }: { found: Billing }) {
       </p>
       <p>
         WhatsApp: {count(found.whatsapp.received)} received, {count(found.whatsapp.sent)} sent,{" "}
-        {count(found.whatsapp.templates)} templates
+        {count(found.whatsapp.templates)} {found.whatsapp.templates === 1 ? "template" : "templates"}
       </p>
       <p>
         Model use: {count(found.tokens.shared)} tokens on the shared key, {count(found.tokens.own)} on your own
