@@ -106,7 +106,7 @@ services:
     volumes:
       - ./apps/api:/srv
     environment: *app-env
-    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "2", "--queues", "inbound,outbound,celery", "--loglevel", "info"]
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "2", "--queues", "inbound,outbound,ai,celery", "--loglevel", "info"]
     depends_on: *ready
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]

@@ -13,6 +13,7 @@ from app.core.context import TenantContext, tenant_session
 from app.core.correlation import set_correlation_id
 from app.models.tables import Message, WebhookEvent, WhatsAppAccount
 from app.services import audit, contacts, delivery
+from app.services.agent import runtime
 from app.workers import queue, retry
 
 logger = logging.getLogger("app.inbound")
@@ -62,7 +63,8 @@ def _profile_name(profiles: object, sender: object, user_id: str | None) -> str 
     return None
 
 
-def _message(context: TenantContext, event: WebhookEvent) -> None:
+def _message(context: TenantContext, event: WebhookEvent) -> uuid.UUID | None:
+    """Store the message. Returns the id of the assistant run it needs, if any."""
     message = event.payload["messages"][0]
     sender, user_id = message.get("from"), message.get("from_user_id")
     phone = f"+{sender.lstrip('+')}" if isinstance(sender, str) and sender.lstrip("+").isdigit() else None
@@ -77,7 +79,7 @@ def _message(context: TenantContext, event: WebhookEvent) -> None:
     if context.db.scalar(
         select(Message.id).where(Message.tenant_id == context.tenant_id, Message.provider_message_id == provider_id)
     ):
-        return
+        return None
     at = _time(message.get("timestamp")) or event.received_at
     body, detail = _text_of(message)
     account = context.db.scalar(
@@ -86,21 +88,22 @@ def _message(context: TenantContext, event: WebhookEvent) -> None:
         .order_by(WhatsAppAccount.connection_status == "disconnected")
         .limit(1)
     )
-    context.db.add(
-        Message(
-            tenant_id=context.tenant_id,
-            conversation_id=conversation.id,
-            whatsapp_account_id=account,
-            provider_message_id=provider_id,
-            direction="inbound",
-            message_type=str(message.get("type", "unknown"))[:30],
-            text_body=body if isinstance(body, str) else None,
-            source="customer",
-            detail=detail,
-            correlation_id=event.correlation_id,
-            created_at=at,
-        )
+    stored = Message(
+        id=uuid.uuid4(),
+        tenant_id=context.tenant_id,
+        conversation_id=conversation.id,
+        whatsapp_account_id=account,
+        provider_message_id=provider_id,
+        direction="inbound",
+        message_type=str(message.get("type", "unknown"))[:30],
+        text_body=body if isinstance(body, str) else None,
+        source="customer",
+        detail=detail,
+        correlation_id=event.correlation_id,
+        created_at=at,
     )
+    context.db.add(stored)
+    context.db.flush()
     if conversation.last_message_at is None or at > conversation.last_message_at:
         conversation.last_message_at = at
 
@@ -109,6 +112,7 @@ def _message(context: TenantContext, event: WebhookEvent) -> None:
     if consent and (contact.consent_updated_at is None or at > contact.consent_updated_at):
         contact.consent_status, contact.consent_source, contact.consent_updated_at = consent, "whatsapp_keyword", at
         audit.by(context, f"contact.{consent}", "contact", contact.id)
+    return runtime.create_run(context, conversation, contact, stored)
 
 
 def _status(context: TenantContext, event: WebhookEvent) -> None:
@@ -131,12 +135,15 @@ def process(tenant_id: uuid.UUID, event_id: uuid.UUID) -> None:
         if event is None or event.processing_status != "received":
             return
         set_correlation_id(event.correlation_id or "")
+        run_id = None
         if event.event_type == "message":
-            _message(context, event)
+            run_id = _message(context, event)
         elif event.event_type == "status":
             _status(context, event)
         event.processing_status, event.processed_at, event.error_code = "processed", datetime.now(UTC), None
         context.db.commit()
+    if run_id:
+        queue.publish("agent.run", run_id, tenant_id)
 
 
 def _record_failure(tenant_id: uuid.UUID, event_id: uuid.UUID, code: str, permanent: bool) -> None:

@@ -15,7 +15,7 @@ from app.core.correlation import correlation_id, set_correlation_id
 from app.core.db import engine
 from app.core.errors import ApiError
 from app.integrations.meta_whatsapp.client import MetaError
-from app.models.tables import Contact, Conversation, Message, WhatsAppAccount
+from app.models.tables import AgentRun, Contact, Conversation, Message, WhatsAppAccount
 from app.services import audit, contacts, delivery, whatsapp
 from app.workers import queue, retry
 
@@ -55,6 +55,18 @@ def queue_message(
         correlation_id=correlation_id()[:64] or None,
     )
     context.db.add(message)
+    # A person has stepped in: the assistant stays out until the conversation is handed back.
+    answering = context.db.scalar(
+        select(AgentRun.id)
+        .where(
+            AgentRun.tenant_id == context.tenant_id,
+            AgentRun.conversation_id == conversation.id,
+            AgentRun.status == "pending",
+        )
+        .limit(1)
+    )
+    if answering or conversation.status in ("ai_active", "human_required"):
+        conversation.status = "human_active"
     conversation.last_message_at = datetime.now(UTC)
     audit.by(context, "whatsapp.message_queued", "message", message.id, type=message.message_type)
     context.db.commit()
