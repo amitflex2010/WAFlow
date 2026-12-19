@@ -5,6 +5,7 @@ docker compose run --rm migrate python -m app.cli create-super-admin you@example
 
 import argparse
 import getpass
+import json
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -18,7 +19,7 @@ from app.core.context import TenantContext
 from app.core.db import set_context
 from app.integrations.meta_whatsapp.client import MetaError
 from app.models.tables import PlatformAdmin, Tenant, User
-from app.services import accounts, audit, whatsapp
+from app.services import accounts, audit, tenant_data, whatsapp
 
 
 @contextmanager
@@ -76,7 +77,18 @@ def main(argv: list[str] | None = None) -> None:
     connection.add_argument("slug")
     connection.add_argument("--waba-id", required=True)
     connection.add_argument("--phone-number-id", required=True)
+    commands.add_parser("export-tenant").add_argument("slug")
+    removal = commands.add_parser("delete-tenant")
+    removal.add_argument("slug")
+    removal.add_argument("--confirm", default="")
     args = parser.parse_args(argv)
+    if args.command == "export-tenant":
+        print(json.dumps(tenant_data.export(args.slug), default=str, indent=1))
+        return
+    if args.command == "delete-tenant":
+        tenant_data.delete(args.slug, args.confirm)
+        print("Deleted.")
+        return
     if args.command == "create-super-admin":
         create_super_admin(args.email, args.name)
         return

@@ -15,7 +15,7 @@ function warningFor(found: Billing): string {
   return "";
 }
 
-function Usage({ found }: { found: Billing }) {
+function Usage({ found, whose = "your own" }: { found: Billing; whose?: string }) {
   return (
     <>
       <p>
@@ -34,7 +34,7 @@ function Usage({ found }: { found: Billing }) {
         {count(found.whatsapp.templates)} {found.whatsapp.templates === 1 ? "template" : "templates"}
       </p>
       <p>
-        Model use: {count(found.tokens.shared)} tokens on the shared key, {count(found.tokens.own)} on your own
+        Model use: {count(found.tokens.shared)} tokens on the shared key, {count(found.tokens.own)} on {whose}
       </p>
     </>
   );
@@ -128,7 +128,7 @@ function TenantPayments({ tenantId }: { tenantId: string }) {
       {found && (
         <>
           <p>Status: {found.status}</p>
-          <Usage found={found} />
+          <Usage found={found} whose="their own" />
           <Form
             submit="Record payment"
             resetOnDone

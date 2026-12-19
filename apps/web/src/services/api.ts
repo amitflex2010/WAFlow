@@ -93,6 +93,7 @@ export type TenantUsage = {
   received_minor_units: number;
   unanswered: number;
   eval_tokens: number;
+  estimated_cost: number | null;
 };
 export type FailedJob = {
   id: string;
@@ -110,6 +111,7 @@ export type Health = {
   events: Record<string, number>;
   outbound: Record<string, number>;
   runs: Record<string, number>;
+  oldest_seconds: Record<string, number>;
 };
 export type WhatsAppAccount = { id: string; display_phone_number: string; connection_status: string };
 
@@ -310,7 +312,10 @@ export const api = {
   markRead: (id: string) => request<void>("POST", `/conversations/${id}/read`),
   addNote: (id: string, body: string) => request<unknown>("POST", `/conversations/${id}/notes`, { body }),
   platformUsage: (days: number) =>
-    request<{ tenants: TenantUsage[]; received_minor_units: number }>("GET", `/platform/usage?days=${days}`),
+    request<{ tenants: TenantUsage[]; received_minor_units: number; cost_currency: string }>(
+      "GET",
+      `/platform/usage?days=${days}`,
+    ),
   failedJobs: () => request<FailedJob[]>("GET", "/platform/jobs/failed"),
   platformHealth: () => request<Health>("GET", "/platform/health"),
   setTenantStatus: (id: string, status: "active" | "suspended", reason: string) =>

@@ -1,4 +1,4 @@
-"""Where uploaded files are kept. This one writes to local disk; S3 replaces it at deployment (Sprint 12).
+"""Where uploaded files are kept. This one writes to local disk; S3 can replace it when a host is chosen.
 
 Keys are built by us from ids, never from anything a user typed.
 """

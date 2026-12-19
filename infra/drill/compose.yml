@@ -1,0 +1,56 @@
+# A second, throwaway copy of the stack for load tests, outage and restore drills. Its own data, its own ports,
+# and a stand-in for OpenAI and Meta: nothing real is sent or spent. See docs/runbooks/run-the-drills.md.
+#
+#   docker compose -p waflow-scratch --env-file infra/drill/drill.env \
+#     -f docker-compose.yml -f infra/drill/compose.yml up -d --wait
+
+# Written out here, not read from variables: a variable already set in your shell would win over drill.env,
+# and the drill stack would run with real secrets.
+x-drill-env: &drill-env
+  DATABASE_URL: postgresql+psycopg://waflow_app:drill-app@postgres:5432/waflow
+  COOKIE_SECURE: "false"
+  ALLOWED_ORIGINS: http://127.0.0.1:5210
+  APP_URL: http://127.0.0.1:5210
+  ENVIRONMENT: development
+  ENCRYPTION_KEY: drill-only-encryption-key
+  META_APP_SECRET: drill-app-secret
+  META_VERIFY_TOKEN: drill-verify-token
+  META_GRAPH_API_BASE_URL: http://stub:8060/meta
+  OPENAI_BASE_URL: http://stub:8060/v1
+  OPENAI_API_KEY: drill-model-key
+  LLM_MODEL: drill-model
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_USERNAME: ""
+  SMTP_PASSWORD: ""
+  SMTP_STARTTLS: "false"
+
+services:
+  api:
+    environment: *drill-env
+    ports: !override ["127.0.0.1:8070:8000"]
+  worker:
+    environment: *drill-env
+  migrate:
+    environment:
+      <<: *drill-env
+      META_ACCESS_TOKEN: ""
+      OWNER_DATABASE_URL: postgresql+psycopg://waflow_owner:drill-owner@postgres:5432/waflow
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: drill-postgres
+      DB_OWNER_PASSWORD: drill-owner
+      DB_APP_PASSWORD: drill-app
+    ports: !override ["127.0.0.1:5460:5432"]
+  redis:
+    ports: !override ["127.0.0.1:6410:6379"]
+  mailpit:
+    ports: !override ["127.0.0.1:8050:8025"]
+  web:
+    ports: !override ["127.0.0.1:5210:5200"]
+  stub:
+    image: waflow-api
+    volumes:
+      - ./infra/drill:/drill:ro
+    command: ["python", "-I", "/drill/stub.py"]
+    ports: ["127.0.0.1:8060:8060"]

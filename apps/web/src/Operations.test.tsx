@@ -34,6 +34,7 @@ const shop = (changes: object = {}) => ({
 const usage = {
   days: 30,
   received_minor_units: 0,
+  cost_currency: "USD",
   tenants: [
     {
       id: "t1",
@@ -56,6 +57,7 @@ const usage = {
       received_minor_units: 0,
       unanswered: 0,
       eval_tokens: 0,
+      estimated_cost: 1.2345,
     },
   ],
 };
@@ -101,6 +103,7 @@ test("the overview shows each business's numbers and can change the period", asy
   expect(row.getByText("2 ready, 1 failed")).toBeTruthy();
   expect(row.getByText("4,321 on the shared key, 0 on their own")).toBeTruthy();
   expect(row.getByText("3 failures")).toBeTruthy();
+  expect(row.getByText("Model cost about 1.23 USD on the shared key")).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Period"), "7");
 
   expect(await screen.findByText("No businesses yet.")).toBeTruthy();
@@ -139,6 +142,7 @@ test("health shows what is up, what is down and what is waiting", async () => {
         events: { unresolved: 2 },
         outbound: { queued: 4 },
         runs: { succeeded: 6 },
+        oldest_seconds: { outbound: 720, runs: 0 },
       }),
   });
   await view("Health");
@@ -148,6 +152,8 @@ test("health shows what is up, what is down and what is waiting", async () => {
   expect(screen.getByText("Workers: none answering")).toBeTruthy();
   expect(screen.getByText("unresolved: 2")).toBeTruthy();
   expect(screen.getByText("queued: 4")).toBeTruthy();
+  expect(screen.getByText("Outgoing messages: 12 minutes")).toBeTruthy();
+  expect(screen.queryByText(/Assistant answers: 0/)).toBeNull();
   expect(screen.getByText("succeeded: 6")).toBeTruthy();
 });
 

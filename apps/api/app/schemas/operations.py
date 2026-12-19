@@ -28,11 +28,13 @@ class TenantUsage(BaseModel):
     received_minor_units: int
     unanswered: int
     eval_tokens: int
+    estimated_cost: float | None
 
 
 class Usage(BaseModel):
     days: int
     received_minor_units: int
+    cost_currency: str
     tenants: list[TenantUsage]
 
 
@@ -53,3 +55,4 @@ class Health(BaseModel):
     events: dict[str, int]
     outbound: dict[str, int]
     runs: dict[str, int]
+    oldest_seconds: dict[str, int]

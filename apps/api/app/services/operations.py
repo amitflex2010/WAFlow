@@ -69,6 +69,29 @@ def _count(db: Session, model, *where) -> int:
     return db.scalar(select(func.count()).select_from(model).where(*where)) or 0
 
 
+def _cost(db: Session, tenant_id: uuid.UUID, since: datetime) -> float | None:
+    """The model bill for this business's calls on the shared key, test runs included. None: no prices set."""
+    prices = (
+        settings.llm_input_price_per_million,
+        settings.llm_output_price_per_million,
+        settings.embedding_price_per_million,
+    )
+    if not any(prices):
+        return None
+    total = 0.0
+    query = (
+        select(LlmUsage.kind, func.sum(LlmUsage.input_tokens), func.sum(LlmUsage.output_tokens))
+        .where(LlmUsage.tenant_id == tenant_id, LlmUsage.key_source == "shared", LlmUsage.created_at > since)
+        .group_by(LlmUsage.kind)
+    )
+    for kind, taken, given in db.execute(query).all():
+        if kind == "embedding":
+            total += taken * settings.embedding_price_per_million
+        else:
+            total += taken * settings.llm_input_price_per_million + given * settings.llm_output_price_per_million
+    return round(total / 1_000_000, 4)
+
+
 def usage(db: Session, days: int) -> Usage:
     since = datetime.now(UTC) - timedelta(days=days)
     out = []
@@ -93,6 +116,7 @@ def usage(db: Session, days: int) -> Usage:
         )
         out.append(
             TenantUsage(
+                estimated_cost=_cost(db, mine, since),
                 id=mine,
                 name=tenant.name,
                 status=tenant.status,
@@ -133,7 +157,22 @@ def usage(db: Session, days: int) -> Usage:
             )
         )
     money = sum(t.received_minor_units for t in out)
-    return Usage(days=days, received_minor_units=money, tenants=out)
+    currency = settings.cost_currency
+    return Usage(days=days, received_minor_units=money, cost_currency=currency, tenants=out)
+
+
+def failure_counts(db: Session, since: datetime) -> dict[str, int]:
+    """How much went wrong since then, across all businesses, per kind."""
+    counts: dict[str, int] = {}
+    for tenant in _tenants(db):
+        for kind, query in _failures(tenant.id, since).items():
+            counts[kind] = counts.get(kind, 0) + _count(db, query.subquery())  # type: ignore[arg-type]
+    return counts
+
+
+def work_ages(db: Session) -> dict[str, int]:
+    """Seconds the oldest unfinished piece of each kind has waited."""
+    return {row.name: row.seconds for row in db.execute(text("select name, seconds from work_ages()"))}
 
 
 def failed_jobs(db: Session, days: int, limit: int) -> list[FailedJob]:
@@ -174,8 +213,10 @@ def count_workers() -> int:
 def health(db: Session) -> Health:
     """Each part is asked on its own, so one being down does not hide the others."""
     database, counts = True, _no_counts()
+    ages: dict[str, int] = {}
     try:
         counts = queue_counts(db)
+        ages = work_ages(db)
     except SQLAlchemyError:
         database = False
     broker, queues, workers = True, {}, 0
@@ -188,4 +229,4 @@ def health(db: Session) -> Health:
         workers = count_workers()
     except Exception as error:
         logger.warning("workers not answering (%s)", type(error).__name__)
-    return Health(database=database, queue_broker=broker, workers=workers, queues=queues, **counts)
+    return Health(database=database, queue_broker=broker, workers=workers, queues=queues, oldest_seconds=ages, **counts)

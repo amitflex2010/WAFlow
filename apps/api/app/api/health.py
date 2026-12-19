@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.services import alerts
 
 router = APIRouter(prefix="/health", tags=["health"])
 _redis = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
@@ -37,3 +38,12 @@ def ready(response: Response, db: Session = Depends(get_db)):
     if not all(checks.values()):
         response.status_code = 503
     return checks
+
+
+@router.get("/jobs")
+def jobs(response: Response):
+    """For an outside monitor: is the background worker still running its schedule?"""
+    if alerts.jobs_alive():
+        return {"status": "ok"}
+    response.status_code = 503
+    return {"status": "stalled"}
