@@ -9,15 +9,6 @@ export type Me = {
 export type Tenant = { id: string; name: string; industry: string; status: string; timezone: string };
 export type Member = { id: string; email: string; full_name: string; role: string; status: string };
 export type Invitation = { id: string; email: string; role: string; expires_at: string };
-export type Registration = {
-  full_name: string;
-  business_name: string;
-  industry: string;
-  email: string;
-  password: string;
-  timezone: string;
-};
-
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -27,7 +18,7 @@ export class ApiError extends Error {
 }
 
 // A 401 from these is the answer itself, not an expired access token.
-const NO_REFRESH = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password"];
+const NO_REFRESH = ["/auth/login", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password"];
 const RACE_WAIT_MS = 300;
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
@@ -78,7 +69,6 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   me: () => request<Me>("GET", "/auth/me"),
-  register: (input: Registration) => request<unknown>("POST", "/auth/register", input),
   login: (email: string, password: string) => request<void>("POST", "/auth/login", { email, password }),
   logout: () => request<void>("POST", "/auth/logout"),
   forgotPassword: (email: string) => request<unknown>("POST", "/auth/forgot-password", { email }),

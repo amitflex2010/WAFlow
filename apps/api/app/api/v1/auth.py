@@ -20,8 +20,6 @@ from app.schemas.auth import (
     LoginRequest,
     MembershipOut,
     MeResponse,
-    RegisterRequest,
-    RegisterResponse,
     ResetPasswordRequest,
     UserOut,
 )
@@ -42,19 +40,6 @@ def set_cookies(response: Response, access: str, refresh: str) -> None:
         response.set_cookie(
             name, value, max_age=max_age, path=path, httponly=True, samesite="lax", secure=settings.cookie_secure
         )
-
-
-@router.post("/register", status_code=201, response_model=RegisterResponse)
-def register(body: RegisterRequest, response: Response, db: Session = Depends(get_db)):
-    try:
-        user = accounts.create_user(db, body.email, body.password, body.full_name)
-    except accounts.EmailTaken:
-        raise ApiError(409, "email_taken", "An account with this email already exists.") from None
-    tenant = accounts.create_tenant(db, user.id, body.business_name, body.industry, body.timezone)
-    access, refresh = sessions.create(db, user.id, tenant.id)
-    db.commit()
-    set_cookies(response, access, refresh)
-    return RegisterResponse(user_id=user.id, tenant_id=tenant.id)
 
 
 @router.post("/login", status_code=204)

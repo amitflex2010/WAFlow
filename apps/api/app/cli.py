@@ -1,6 +1,6 @@
 """Operator commands. Run with the schema owner's connection, for example:
 
-docker compose run --rm migrate python -m app.cli grant-platform-admin you@example.com
+docker compose run --rm migrate python -m app.cli create-super-admin you@example.com "Your Name"
 """
 
 import argparse
@@ -18,7 +18,7 @@ from app.core.context import TenantContext
 from app.core.db import set_context
 from app.integrations.meta_whatsapp.client import MetaError
 from app.models.tables import PlatformAdmin, Tenant, User
-from app.services import audit, whatsapp
+from app.services import accounts, audit, whatsapp
 
 
 @contextmanager
@@ -48,16 +48,38 @@ def connect_whatsapp(slug: str, waba_id: str, phone_number_id: str) -> None:
     print("Connected.")
 
 
+def create_super_admin(email: str, full_name: str) -> None:
+    """The first account on a new installation. The password is prompted for, never an argument."""
+    password = getpass.getpass("Password for the new super admin: ")
+    if not 10 <= len(password) <= 128:
+        raise SystemExit("The password must be 10 to 128 characters.")
+    with owner_session() as db:
+        try:
+            user = accounts.create_user(db, email.strip().lower(), password, full_name)
+        except accounts.EmailTaken:
+            raise SystemExit("That address already has an account. Use grant-platform-admin.") from None
+        db.add(PlatformAdmin(user_id=user.id))
+        audit.record(db, "platform.admin_granted", actor_type="system", resource_type="user", resource_id=user.id)
+        db.commit()
+    print("Done.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("grant-platform-admin", "revoke-platform-admin"):
         commands.add_parser(name).add_argument("email")
+    creation = commands.add_parser("create-super-admin")
+    creation.add_argument("email")
+    creation.add_argument("name")
     connection = commands.add_parser("connect-whatsapp")
     connection.add_argument("slug")
     connection.add_argument("--waba-id", required=True)
     connection.add_argument("--phone-number-id", required=True)
     args = parser.parse_args(argv)
+    if args.command == "create-super-admin":
+        create_super_admin(args.email, args.name)
+        return
     if args.command == "connect-whatsapp":
         connect_whatsapp(args.slug, args.waba_id, args.phone_number_id)
         return

@@ -36,7 +36,9 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:80] or "business"
 
 
-def create_tenant(db: Session, owner_id: uuid.UUID, name: str, industry: str, timezone: str) -> Tenant:
+def create_tenant(
+    db: Session, owner_id: uuid.UUID, name: str, industry: str = "general", timezone: str = "Asia/Kolkata"
+) -> Tenant:
     """A tenant owned by owner_id. The caller commits."""
     base = slug = _slug(name)
     while True:

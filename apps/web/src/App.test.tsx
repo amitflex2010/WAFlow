@@ -55,29 +55,12 @@ test("signing in opens the workspace", async () => {
   expect(await screen.findByRole("heading", { name: "Asha Salon" })).toBeTruthy();
 });
 
-test("registering sends the business details and opens the workspace", async () => {
-  let registered = false;
-  const fetch = server({
-    ...workspace(["tenant.read"]),
-    "GET /auth/me": () => (registered ? reply(200, me(["tenant.read"])) : reply(401, { code: "unauthenticated" })),
-    "POST /auth/register": () => {
-      registered = true;
-      return reply(201, {});
-    },
-  });
+test("there is no way to sign yourself up", async () => {
+  server({});
   render(<App />);
-  const user = userEvent.setup();
 
-  await user.click(await screen.findByRole("button", { name: "Create a business account" }));
-  await user.type(screen.getByLabelText("Your name"), "Asha");
-  await user.type(screen.getByLabelText("Business name"), "Asha Salon");
-  await user.type(screen.getByLabelText("Email"), "asha@example.com");
-  await user.type(screen.getByLabelText("Password"), "correct horse battery");
-  await user.click(screen.getByRole("button", { name: "Create account" }));
-
-  expect(await screen.findByRole("heading", { name: "Asha Salon" })).toBeTruthy();
-  const sent = fetch.mock.calls.find(([url]) => url === "/api/v1/auth/register");
-  expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ business_name: "Asha Salon", industry: "salon" });
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /create/i })).toBeNull();
 });
 
 test("team controls appear only for people who manage members", async () => {
