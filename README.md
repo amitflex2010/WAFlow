@@ -3,11 +3,12 @@
 Generic multi-tenant, AI-powered WhatsApp automation platform.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 7. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
+**Status:** Sprint 8. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
 the team, uploads documents and switches on an assistant that answers WhatsApp customers from them
 ([setup](docs/runbooks/set-up-the-assistant.md)). Businesses are isolated from each other. There is no public sign-up.
 A WhatsApp number is connected as in [the runbook](docs/runbooks/connect-whatsapp.md). The assistant gives information
-only: it does not book anything. Customer messages and document text are sent to OpenAI.
+only: it does not book anything. Staff watch, take over and answer conversations in the
+[inbox](docs/runbooks/use-the-inbox.md). Customer messages and document text are sent to OpenAI.
 
 ## Setup
 

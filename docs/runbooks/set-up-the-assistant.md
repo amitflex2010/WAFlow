@@ -18,7 +18,7 @@ The tenant's owner or admin does the rest on the home screen:
 reply that quotes a long stretch of it is treated as a leak and handed to a person.
 
 **When it does not answer:** non-text messages, `stop`/`start`, opted-out contacts, contacts without a number,
-messages over 15 minutes old, and conversations a person holds. `POST /conversations/{id}/resume-ai` hands one back.
+messages over 15 minutes old, and conversations a person holds. Hand one back in the [inbox](use-the-inbox.md).
 
 **When it fails:** the customer gets `fallback_message`, the conversation waits for a person, and the reason is on the
 run (`GET /api/v1/platform/queue` counts them). `llm_quota` or `llm_unauthorized` when trying a question means the key
