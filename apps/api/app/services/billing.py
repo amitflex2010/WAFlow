@@ -231,7 +231,9 @@ def record_payment(context: TenantContext, body: PaymentIn) -> PaymentOut:
     else:
         subscription.current_period_end = add_months(subscription.current_period_end, body.months)
     subscription.plan_id, subscription.status = plan.id, "active"
-    payment = Payment(id=uuid.uuid4(), tenant_id=context.tenant_id, currency=plan.currency, **body.model_dump())
+    payment = Payment(
+        id=uuid.uuid4(), tenant_id=context.tenant_id, currency=plan.currency, paid_at=now, **body.model_dump()
+    )
     context.db.add(payment)
     audit.by(context, "billing.payment_recorded", "payment", payment.id, amount=body.amount_minor_units, plan=plan.code)
     context.db.flush()
@@ -251,7 +253,8 @@ def refund(context: TenantContext, payment_id: uuid.UUID) -> None:
         raise ApiError(409, "already_refunded", "This payment is already refunded.")
     payment.status, payment.refunded_at = "refunded", datetime.now(UTC)
     subscription = context.db.get(Subscription, context.tenant_id)
-    if subscription:
+    # A payment from a plan that has since ended bought nothing of the current one.
+    if subscription and payment.paid_at >= subscription.current_period_start:
         subscription.current_period_end = add_months(subscription.current_period_end, -payment.months)
     audit.by(context, "billing.payment_refunded", "payment", payment.id, amount=payment.amount_minor_units)
     context.db.commit()

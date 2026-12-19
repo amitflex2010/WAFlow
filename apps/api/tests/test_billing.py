@@ -133,6 +133,32 @@ def test_a_refund_takes_the_months_back_once(client, login, shop, plans):
     assert {p["status"] for p in found["payments"]} == {"paid", "refunded"}
 
 
+def test_refunding_a_payment_from_an_ended_plan_leaves_the_new_one_alone(client, login, shop, plans):
+    old = pay(client, shop, plans["starter"], "old").json()
+    sql(shop, "update payments set paid_at = paid_at - interval '60 days'")
+    sql(shop, "update subscriptions set current_period_end = now() - interval '1 day'")
+    pay(client, shop, plans["starter"], "new")
+    before = summary(client, login, shop)["period_end"]
+
+    assert client.post(f"{PLATFORM}/tenants/{shop}/payments/{old['id']}/refund").status_code == 204
+
+    assert summary(client, login, shop)["period_end"] == before
+
+
+def test_one_business_never_sees_anothers_plan_or_usage(client, jobs, register, login, shop, plans):
+    other = register("bina@example.com", "Bina Bakery")["tenant_id"]
+    pay(client, shop, plans["starter"])
+    receive(client, jobs, "m1", "919800000001")
+    login("bina@example.com")
+
+    found = client.get("/api/v1/billing").json()
+
+    assert (found["status"], found["used"], found["payments"]) == ("none", 0, [])
+    for table in ("subscriptions", "payments", "usage_periods", "counted_conversations"):
+        assert sql(shop, f"select count(*) from {table}") == 1
+        assert sql(other, f"select count(*) from {table}") == 0
+
+
 def test_only_the_super_admin_touches_money(client, login, shop, plans):
     plan = plans["starter"]
     login(OWNER)
@@ -140,12 +166,12 @@ def test_only_the_super_admin_touches_money(client, login, shop, plans):
         pay(client, shop, plan),
         client.post(f"{PLATFORM}/tenants/{shop}/subscription/cancel"),
         client.post(f"{PLATFORM}/tenants/{shop}/payments/{uuid.uuid4()}/refund"),
-        client.post(f"{PLATFORM}/plans", json={}),
+        client.post(f"{PLATFORM}/plans", json={"code": "sneaky", "name": "Sneaky", "price_minor_units": 1}),
         client.patch(f"{PLATFORM}/plans/{plan['id']}", json={"price_minor_units": 1}),
         client.get(f"{PLATFORM}/tenants/{shop}/billing"),
     ]
 
-    assert {a.status_code for a in attempts} <= {403, 422}
+    assert [a.status_code for a in attempts] == [403] * 6
     assert client.get("/api/v1/billing").json()["status"] == "none"
 
 
