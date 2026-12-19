@@ -50,3 +50,8 @@ def ingest(document_id: str, tenant_id: str) -> None:
 @celery_app.task(name="notify.handoff")
 def notify_handoff(conversation_id: str, tenant_id: str) -> None:
     notifications.handoff(uuid.UUID(tenant_id), uuid.UUID(conversation_id))
+
+
+@celery_app.task(name="notify.usage")
+def notify_usage(tenant_id: str) -> None:
+    notifications.usage(uuid.UUID(tenant_id))

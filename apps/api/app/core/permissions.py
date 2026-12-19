@@ -18,6 +18,7 @@ PERMISSIONS = frozenset(
         "agents.manage",
         "knowledge.read",
         "knowledge.manage",
+        "billing.read",
     }
 )
 
