@@ -1,42 +1,55 @@
-# WAFlow AI — Implementation-Ready Development Blueprint
+# WAFlow AI — Generic Multi-Tenant AI WhatsApp Automation Platform
 
 **Document type:** Product and technical implementation blueprint  
-**Version:** 1.0  
-**Date:** 18 December 2026  
+**Version:** 1.1  
+**Date:** 19 December 2026  
 **Working product name:** WAFlow AI  
 **Initial market:** Indian SMEs  
-**Initial vertical:** Salons  
-**Next verticals:** Healthcare clinics, gyms, real estate, education
+**Scope:** A generic platform for any kind of business; no industry is built into it
+
+---
+
+## Revisions
+
+**1.1 (19 December 2026), decided by the platform owner:**
+
+1. **Generic.** The platform serves any business. There is no salon or other industry workflow and no industry template.
+2. **Information only.** The assistant answers questions from what the business gives it. It does not book, order,
+   change or cancel anything.
+3. **Only the platform operator creates tenants.** There is no public sign-up. The operator creates the business and
+   its tenant admin; the admin does the rest.
+4. **Each tenant has its own knowledge base**, built from documents its admin uploads. The assistant answers that
+   tenant's WhatsApp customers from it, and never from another tenant's.
+
+Sprints 1–5 were built before this revision. Where it changes something they built, Sprint 6 makes the change.
 
 ---
 
 ## 1. Executive Summary
 
-WAFlow AI is a multi-tenant SaaS platform that allows businesses to connect their own WhatsApp Business accounts, configure AI assistants, upload business knowledge, automate customer conversations, and hand conversations over to human staff when required.
+WAFlow AI is a multi-tenant platform that answers a business's WhatsApp questions from that business's own documents,
+and hands conversations to its staff when needed. It is built once; a new business is added through configuration,
+never a code deployment.
 
-The platform is built once and configured for multiple businesses. A new customer should normally be onboarded through configuration and industry templates rather than a new code deployment.
+### How it is used
 
-### Product outcomes
-
-A tenant should be able to:
-
-1. Register and create a business workspace.
-2. Connect its own WhatsApp Business Account and phone number.
-3. Select an industry template.
-4. Configure the AI assistant's name, instructions, tone and capabilities.
-5. Upload FAQs, service catalogues, policies and other reference documents.
-6. Test the assistant before activating it.
-7. View and respond to WhatsApp conversations.
-8. Enable approved automations and business integrations.
-9. View usage, performance and subscription information.
+1. The platform operator creates a tenant and invites its tenant admin by email.
+2. The operator connects the tenant's WhatsApp Business number.
+3. The tenant admin accepts the invitation and signs in.
+4. The admin uploads documents: FAQs, price lists, catalogues, policies.
+5. The admin sets how the assistant should behave, tries questions, and switches it on.
+6. A customer asks on WhatsApp; the assistant replies with information from that tenant's knowledge base, or says it
+   does not have it.
+7. Staff can read conversations, take one over and hand it back.
 
 ### Product principles
 
 - Multi-tenant by design.
 - Tenant data isolation enforced in both application and database layers.
 - Official Meta WhatsApp Business Platform integration only.
-- Configuration-driven industry templates.
-- Deterministic business operations; the LLM must not invent or directly commit critical business data.
+- Behaviour is configuration per tenant; nothing about one business or industry is coded.
+- Information only: the assistant states what the tenant's knowledge says and performs no business action.
+- The LLM must not invent facts.
 - Human handoff for uncertain, sensitive or explicitly escalated conversations.
 - Asynchronous message processing.
 - Usage metering for AI and messaging costs.
@@ -48,28 +61,31 @@ A tenant should be able to:
 
 ### 2.1 MVP scope
 
-The first commercial MVP supports multiple tenants and one complete industry workflow: salon enquiries and appointment requests.
+The first commercial MVP supports multiple tenants, each with its own WhatsApp number, documents and assistant.
 
 | Capability | MVP requirement |
 |---|---|
-| Tenant registration | Create a tenant and initial owner |
+| Tenant creation | The platform operator creates a tenant and invites its admin |
 | Authentication | Login, logout, password reset, access tokens |
 | Tenant isolation | Tenant-scoped access and PostgreSQL RLS |
 | WhatsApp | Connect one WhatsApp number per tenant |
 | Webhooks | Verify, receive, persist and queue inbound events |
 | Messaging | Send supported text and template messages |
 | AI agent | Tenant-configured LangGraph assistant |
-| Knowledge base | Upload and retrieve FAQs/documents |
-| Salon workflow | Services, prices, staff, availability and booking |
+| Knowledge base | Tenant admin uploads documents; retrieval limited to that tenant |
+| Answers | Grounded in the tenant's knowledge; says when it does not know |
 | Inbox | Conversation list, message history and assignment |
 | Human handoff | Pause AI and assign a conversation to staff |
-| Dashboard | Basic message, conversation and booking metrics |
+| Dashboard | Basic message, conversation and answer metrics |
 | Usage | Track messages, LLM tokens and workflow executions |
-| Admin console | Manage tenants, plans and operational status |
+| Admin console | Create and manage tenants, plans and operational status |
 | Deployment | Docker-based staging and production deployment |
 
 ### 2.2 Explicitly out of scope for MVP
 
+- Public self-service sign-up.
+- Booking, ordering, payments from customers, or any other action on a customer's behalf.
+- Industry-specific workflows and templates.
 - A visual drag-and-drop workflow builder.
 - Autonomous medical advice, diagnosis or prescription.
 - Full CRM or ERP replacement.
@@ -89,7 +105,7 @@ The first commercial MVP supports multiple tenants and one complete industry wor
 | M3 — WhatsApp connectivity | Inbound and outbound messages work |
 | M4 — AI conversations | Tenant-specific agent answers using its configuration |
 | M5 — Knowledge grounding | Responses retrieve only the tenant's approved knowledge |
-| M6 — Business action | Salon availability and booking workflow works |
+| M6 — Self-service content | A tenant admin adds documents and tests the assistant without help |
 | M7 — Human operations | Staff can take over and return a conversation to AI |
 | M8 — Commercial readiness | Usage metering, plan limits and admin operations work |
 | M9 — Pilot | 3–5 pilot businesses complete acceptance testing |
@@ -111,10 +127,10 @@ The first commercial MVP supports multiple tenants and one complete industry wor
 | Primary database | PostgreSQL | System of record |
 | Cache and queue | Redis | Cache, broker and short-lived coordination |
 | Background jobs | Celery workers | Webhook event and long-running job processing |
-| Automation | n8n | External integrations and event-driven workflows |
-| Tool interface | MCP | Standardized tool exposure where useful |
-| Object storage | AWS S3 | Original documents and media |
-| Payments | Razorpay | Subscription and payment lifecycle |
+| Automation (later, optional) | n8n | Outbound notifications and integrations |
+| Tool interface (later, optional) | MCP | Read-only tools, if documents are not enough |
+| Object storage | Storage adapter: local disk in development, AWS S3 in production | Original documents and media |
+| Payments | Razorpay | Tenant subscription and payment lifecycle |
 | WhatsApp | Meta WhatsApp Business Platform Cloud API | Official integration |
 | Containers | Docker / Docker Compose | Local development and initial deployment |
 | Cloud | AWS | Initial EC2 or ECS deployment |
@@ -131,7 +147,7 @@ Suggested runtime processes:
 2. `worker`: Celery workers for inbound messages, document ingestion and scheduled jobs.
 3. `scheduler`: Celery Beat or another controlled scheduler for reminders.
 4. `frontend`: React application.
-5. `n8n`: Integration automation, isolated from the core request path.
+5. `n8n` (later, optional): Integration automation, isolated from the core request path.
 6. `postgres`: Primary database.
 7. `redis`: Broker/cache.
 8. `nginx`: Local reverse proxy if needed.
@@ -168,7 +184,6 @@ Inbound Message Worker
                 |
                 +--> Intent / Policy Router
                 +--> Tenant-scoped RAG
-                +--> Approved Business Tools
                 +--> Human Handoff
                 +--> Response Guardrails
        |
@@ -185,10 +200,9 @@ Customer WhatsApp
 Supporting systems:
 
 - React client portal and platform admin portal.
-- PostgreSQL for tenant, conversation, booking, billing and usage data.
+- PostgreSQL for tenant, conversation, knowledge, billing and usage data.
 - S3 for documents and media.
-- n8n for external workflow integrations.
-- MCP tool servers for reusable business capabilities.
+- Optionally, n8n and read-only MCP tools later.
 - Monitoring, audit and cost metering.
 
 ---
@@ -245,16 +259,17 @@ At minimum, the following records must be tenant-scoped:
 - contacts and conversations
 - messages and attachments
 - workflow configurations and executions
-- appointments/bookings
 - usage records
 - subscription and invoice records
 - audit events
 
-Platform-wide reference data such as plan definitions and industry template definitions may be global.
+Platform-wide reference data such as plan definitions may be global.
 
 ---
 
 ## 5. Repository and Project Structure
+
+The layout is a guide; the code as built keeps `services/`, `integrations/` and `workers/` under `apps/api/app`.
 
 ```text
 waflow-ai/
@@ -271,7 +286,6 @@ waflow-ai/
 │   │   │   │   ├── knowledge/
 │   │   │   │   ├── inbox/
 │   │   │   │   ├── customers/
-│   │   │   │   ├── workflows/
 │   │   │   │   ├── team/
 │   │   │   │   ├── billing/
 │   │   │   │   └── platform-admin/
@@ -292,8 +306,6 @@ waflow-ai/
 │       │   │   ├── conversations/
 │       │   │   ├── agents/
 │       │   │   ├── knowledge/
-│       │   │   ├── bookings/
-│       │   │   ├── workflows/
 │       │   │   ├── billing/
 │       │   │   ├── usage/
 │       │   │   └── analytics/
@@ -301,8 +313,7 @@ waflow-ai/
 │       │   │   ├── meta_whatsapp/
 │       │   │   ├── razorpay/
 │       │   │   ├── llm/
-│       │   │   ├── storage/
-│       │   │   └── n8n/
+│       │   │   └── storage/
 │       │   ├── workers/
 │       │   ├── repositories/
 │       │   ├── services/
@@ -320,13 +331,7 @@ waflow-ai/
 │   │   ├── rag/
 │   │   ├── tools/
 │   │   └── evaluation/
-│   ├── mcp_servers/
-│   │   ├── common/
-│   │   └── salon/
 │   └── shared_contracts/
-├── n8n/
-│   ├── workflows/
-│   └── README.md
 ├── infra/
 │   ├── docker/
 │   ├── nginx/
@@ -362,7 +367,7 @@ The following is the MVP logical schema. Column types and constraints should be 
 | id | UUID PK | Tenant identifier |
 | name | VARCHAR(200) | Business name |
 | slug | VARCHAR(100) UNIQUE | Workspace slug |
-| industry | VARCHAR(50) | `salon`, `healthcare`, etc. |
+| industry | VARCHAR(50) | Optional free-text label; changes no behaviour |
 | status | VARCHAR(30) | Tenant lifecycle |
 | timezone | VARCHAR(60) | IANA timezone, e.g. Asia/Kolkata |
 | locale | VARCHAR(20) | e.g. en-IN |
@@ -466,15 +471,13 @@ Index `(tenant_id, conversation_id, created_at)` and a suitable unique key for p
 
 #### `agents`
 
-`id`, `tenant_id`, `name`, `industry_template_id NULL`, `status`, `default_model`, `temperature`, `configuration JSONB`, `created_at`, `updated_at`.
+`id`, `tenant_id`, `name`, `status`, `default_model`, `temperature`, `configuration JSONB`, `created_at`, `updated_at`.
 
 #### `agent_prompt_versions`
 
 `id`, `tenant_id`, `agent_id`, `version`, `system_prompt`, `policy_config JSONB`, `created_by`, `created_at`. Unique `(agent_id, version)`.
 
-#### `agent_capabilities`
 
-`id`, `tenant_id`, `agent_id`, `capability_key`, `enabled`, `configuration JSONB`.
 
 #### `knowledge_bases`
 
@@ -488,39 +491,13 @@ Index `(tenant_id, conversation_id, created_at)` and a suitable unique key for p
 
 `id`, `tenant_id`, `document_id`, `chunk_index`, `content TEXT`, `embedding VECTOR`, `metadata JSONB`, `created_at`.
 
-Use an appropriate pgvector index after evaluating dataset size and retrieval quality. Always include tenant and knowledge-base filters in retrieval queries.
+Use an appropriate pgvector index after evaluating dataset size and retrieval quality. Always include tenant and knowledge-base filters in retrieval queries, and enforce row-level security on all three tables. The vector's dimension comes from the chosen embedding model; changing the model means re-indexing. The MVP has one knowledge base per tenant.
 
-### 6.5 Salon business tables
 
-#### `services`
 
-`id`, `tenant_id`, `name`, `description`, `duration_minutes`, `price_minor_units`, `currency`, `active`.
+### 6.5 Workflow, billing and usage tables
 
-Store money in minor units (paise) as an integer.
-
-#### `staff_members`
-
-`id`, `tenant_id`, `name`, `role`, `active`.
-
-#### `staff_services`
-
-`tenant_id`, `staff_member_id`, `service_id`. Composite unique key.
-
-#### `business_hours`
-
-`id`, `tenant_id`, `day_of_week`, `opens_at`, `closes_at`, `is_closed`.
-
-#### `staff_availability_overrides`
-
-`id`, `tenant_id`, `staff_member_id`, `starts_at`, `ends_at`, `availability_type`, `reason`.
-
-#### `appointments`
-
-`id`, `tenant_id`, `contact_id`, `service_id`, `staff_member_id`, `starts_at`, `ends_at`, `status`, `source_conversation_id`, `created_at`, `updated_at`.
-
-Use a transaction and database-level conflict prevention when booking a slot. Define the overlap policy before implementation. For PostgreSQL, consider a range/exclusion constraint for preventing overlapping appointments for the same staff member.
-
-### 6.6 Workflow, billing and usage tables
+The two workflow tables are needed only if optional integrations (§11) are built.
 
 #### `workflow_definitions`
 
@@ -552,7 +529,7 @@ Store provider references, amount in minor units, currency, status, timestamps a
 
 `id`, `tenant_id NULL`, `actor_type`, `actor_id NULL`, `action`, `resource_type`, `resource_id`, `correlation_id`, `metadata JSONB`, `created_at`.
 
-### 6.7 Database implementation requirements
+### 6.6 Database implementation requirements
 
 - Use Alembic migrations.
 - Add `created_at` and `updated_at` consistently.
@@ -562,7 +539,7 @@ Store provider references, amount in minor units, currency, status, timestamps a
 - Do not use a superuser or table-owner connection for normal application traffic if it bypasses RLS.
 - Add tests proving RLS works with pooled connections.
 - Establish data retention and deletion procedures.
-- Store media and original documents in S3; store object keys in PostgreSQL.
+- Store media and original documents through the storage adapter, under a tenant-specific prefix; store object keys in PostgreSQL.
 
 ---
 
@@ -576,13 +553,15 @@ All authenticated client APIs derive tenant context from the user's verified mem
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/auth/register` | Create account and initial tenant |
 | POST | `/auth/login` | Authenticate |
 | POST | `/auth/refresh` | Refresh access token |
 | POST | `/auth/logout` | Revoke refresh session |
+| POST | `/auth/accept-invitation` | Tenant admin or staff sets a password and joins |
 | POST | `/auth/forgot-password` | Start password reset |
 | POST | `/auth/reset-password` | Complete password reset |
 | GET | `/auth/me` | Current user and memberships |
+
+There is no registration route. Accounts come from invitations.
 
 ### 7.2 Tenant and onboarding
 
@@ -592,7 +571,7 @@ All authenticated client APIs derive tenant context from the user's verified mem
 | PATCH | `/tenant` | Update business profile |
 | GET | `/tenant/settings` | Get settings |
 | PUT | `/tenant/settings` | Update settings |
-| GET | `/onboarding/status` | Get onboarding checklist |
+| GET | `/onboarding/status` | Get the tenant admin's setup checklist |
 | POST | `/onboarding/complete-step` | Mark a validated step complete |
 
 ### 7.3 WhatsApp
@@ -644,20 +623,9 @@ Use pre-signed S3 uploads for larger files. Validate MIME type, size and file co
 | GET | `/contacts` | Search contacts |
 | GET | `/contacts/{id}` | Contact details |
 
-### 7.6 Salon operations
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET/POST | `/salon/services` | List/create services |
-| PATCH/DELETE | `/salon/services/{id}` | Update/deactivate service |
-| GET/POST | `/salon/staff` | List/create staff |
-| GET | `/salon/availability` | Query available slots |
-| POST | `/salon/appointments` | Create confirmed appointment |
-| GET | `/salon/appointments` | List appointments |
-| POST | `/salon/appointments/{id}/cancel` | Cancel appointment |
-| POST | `/salon/appointments/{id}/reschedule` | Reschedule appointment |
 
-### 7.7 Billing and usage
+### 7.6 Billing and usage
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -669,8 +637,10 @@ Use pre-signed S3 uploads for larger files. Validate MIME type, size and file co
 | GET | `/usage/records` | Usage details |
 | GET | `/billing/invoices` | Tenant invoices |
 
-### 7.8 Platform admin
+### 7.7 Platform admin
 
+- `POST /platform/tenants`: create a tenant and invite its admin
+- `POST /platform/tenants/{id}/invitations`: re-send or add an admin invitation
 - `GET /platform/tenants`
 - `GET /platform/tenants/{id}`
 - `PATCH /platform/tenants/{id}/status`
@@ -681,7 +651,7 @@ Use pre-signed S3 uploads for larger files. Validate MIME type, size and file co
 
 Every platform route must use a platform-admin permission, not merely a tenant role.
 
-### 7.9 API standards
+### 7.8 API standards
 
 - Use Pydantic request/response schemas.
 - Return consistent error objects: `code`, `message`, `details`, `correlation_id`.
@@ -690,7 +660,7 @@ Every platform route must use a platform-admin permission, not merely a tenant r
 - Apply request size limits and rate limits.
 - Add OpenAPI descriptions and examples.
 - Version breaking contracts.
-- Use idempotency keys for operations that may be retried, especially bookings and payments.
+- Use idempotency keys for operations that may be retried, especially payments.
 
 ---
 
@@ -722,7 +692,7 @@ Persist the outbound message before sending. Track attempts and provider respons
 ### 8.3 Idempotency and ordering
 
 - Deduplicate inbound provider messages.
-- Make booking and payment operations idempotent.
+- Make payment operations idempotent.
 - Preserve ordering for messages within a conversation where practical, using a conversation key or partitioning strategy.
 - Do not allow concurrent AI turns for the same conversation to overwrite state.
 - Use a per-conversation lock or serialized job strategy with a timeout and recovery process.
@@ -755,7 +725,7 @@ Input to the graph:
   "conversation_id": "uuid",
   "inbound_message_id": "uuid",
   "channel": "whatsapp",
-  "message_text": "I want to book a haircut tomorrow",
+  "message_text": "What are your opening hours?",
   "contact_id": "uuid",
   "agent_id": "uuid",
   "timezone": "Asia/Kolkata",
@@ -769,10 +739,9 @@ Output from the graph:
 
 ```json
 {
-  "reply_text": "I can help with that. Which service would you like?",
+  "reply_text": "We are open 10 am to 8 pm, Tuesday to Sunday.",
   "action": "reply",
   "handoff_required": false,
-  "tool_events": [],
   "citations": [],
   "usage": {
     "input_tokens": 0,
@@ -781,7 +750,7 @@ Output from the graph:
 }
 ```
 
-Possible actions: `reply`, `handoff`, `no_reply`, `request_clarification`, `business_action_pending`.
+Possible actions: `reply`, `handoff`, `no_reply`, `request_clarification`. `citations` names the documents used.
 
 ### 9.2 Graph state
 
@@ -796,8 +765,6 @@ Suggested typed state:
 - `latest_user_message`
 - `detected_intent`
 - `retrieved_context`
-- `tool_results`
-- `action_proposal`
 - `handoff_reason`
 - `response_text`
 - `usage_metadata`
@@ -822,10 +789,7 @@ classify_intent
   |
   +---- FAQ / general question ----> retrieve_knowledge
   |
-  +---- salon operation -----------> collect_required_fields
-  |                                      |
-  |                                      v
-  |                                call_business_tool
+  +---- asks us to do something ---> fixed "information only" reply
   |
   +---- complaint / sensitive -----> request_human_handoff
   |
@@ -846,14 +810,13 @@ END
 
 - Treat customer messages and retrieved documents as untrusted input.
 - Never reveal system prompts, secrets or other tenants' information.
-- Use only tools enabled for the tenant and agent.
-- Validate tool arguments using typed schemas.
-- Require explicit confirmation before committing consequential actions such as booking or cancellation.
-- Never claim an action succeeded until the business API confirms it.
-- If retrieval is weak or ambiguous, ask a clarifying question or hand off.
-- Do not invent availability, prices, policies or business facts.
-- Apply industry-specific restrictions. For healthcare, restrict the MVP agent to administrative information and appointment operations; no diagnosis or prescription generation.
-- Limit graph steps, tool calls, token budgets and execution time.
+- Give information only. A request to book, order, change or cancel gets the tenant's fixed "information only" reply.
+- Never claim to have done anything, or to see a customer's records.
+- If the knowledge base has no answer, say so; ask a clarifying question if the request is ambiguous.
+- Hand off complaints and sensitive matters.
+- Do not invent prices, hours, policies or business facts.
+- Do not give diagnosis, prescription, legal or financial advice.
+- Limit graph steps, token budgets and execution time.
 - Record prompt version and model identifier for traceability.
 
 ### 9.5 Conversation memory
@@ -883,7 +846,9 @@ This prevents provider-specific code from spreading through the application. Sto
 - TXT
 - CSV (with controlled parsing)
 
-Set file-size and page/row limits. Reject unsupported or malformed files.
+Set file-size and page/row limits, and a total per tenant. Reject unsupported or malformed files. Scanned (image-only) PDFs fail with a clear message; there is no OCR in the MVP.
+
+Document text and customer questions are sent to the embedding and model provider. Tell tenants this.
 
 ### 10.2 Ingestion pipeline
 
@@ -894,7 +859,7 @@ Upload request
 Validate user, tenant, type and size
    |
    v
-Store original in S3
+Store original (storage adapter)
    |
    v
 Create document + ingestion job
@@ -936,84 +901,31 @@ Mark document ready / failed
 
 ---
 
-## 11. MCP and n8n Integration
+## 11. Integrations (later, optional)
 
-### 11.1 MCP design
+Nothing here is needed to answer questions from documents. Build it only when a tenant needs it.
 
-MCP is a tool interface, not the system of record. Business APIs remain authoritative.
+- **n8n:** outbound notifications and data hand-off, for example a new enquiry to a CRM (`lead.created`), a staff alert
+  (`conversation.handoff_requested`) or a platform alert on failures. Never the conversation database or the
+  synchronous answer path. Platform-owned workflows only; tenants get no editor access.
+- **MCP:** read-only tools, if a tenant keeps information in a system that documents cannot mirror.
 
-Start with a small set of typed, narrowly scoped tools.
+Rules for either: tenant identity comes from trusted execution context, never from model arguments; validate inputs and
+outputs; apply timeouts and idempotency; log tenant, duration, result and correlation ID; publish events through an
+outbox with idempotent consumers.
 
-#### Common tools
-
-- `get_business_profile`
-- `create_support_handoff`
-- `get_contact_summary`
-
-#### Salon tools
-
-- `list_services`
-- `get_service_price`
-- `list_staff`
-- `check_availability`
-- `create_booking`
-- `cancel_booking`
-- `reschedule_booking`
-
-Tool requirements:
-
-- Validate tenant context server-side.
-- Derive tenant identity from trusted execution context, not model arguments.
-- Validate input and output schemas.
-- Enforce permission and plan entitlements.
-- Apply timeouts and idempotency.
-- Log tool name, tenant, duration, result status and correlation ID.
-- Return structured errors without exposing stack traces or secrets.
-
-The LLM must not be allowed to pass an arbitrary tenant ID to a tool to access another tenant.
-
-### 11.2 n8n responsibility
-
-Use n8n for integrations and event-driven automations, not as the primary conversation database or the synchronous AI request path.
-
-Initial workflows:
-
-| Workflow | Trigger | Action |
-|---|---|---|
-| WF-01 New lead | `lead.created` event | Create/update CRM record |
-| WF-02 Booking confirmation | `booking.confirmed` | Send approved confirmation |
-| WF-03 Booking reminder | Scheduled event | Send approved reminder |
-| WF-04 Human handoff | `conversation.handoff_requested` | Notify assigned staff |
-| WF-05 Feedback request | `booking.completed` | Request customer feedback |
-| WF-06 Integration failure | Workflow error event | Notify platform operations |
-
-### 11.3 n8n tenancy
-
-For the MVP, use controlled platform-owned workflows with tenant-specific credentials resolved from a secure credential store. Do not expose unrestricted n8n editor access to tenants.
-
-Every workflow execution must carry a tenant ID, correlation ID and event ID. Validate these values at the workflow entry point. Restrict credentials and execution permissions.
-
-If tenant-customizable workflows become a major product requirement, design a separate isolation model before exposing workflow editing.
-
-### 11.4 Event contract
-
-Example internal event:
+Example event:
 
 ```json
 {
   "event_id": "uuid",
-  "event_type": "booking.confirmed",
+  "event_type": "conversation.handoff_requested",
   "tenant_id": "uuid",
-  "occurred_at": "2026-12-18T08:00:00Z",
+  "occurred_at": "2026-12-19T08:00:00Z",
   "correlation_id": "uuid",
-  "data": {
-    "booking_id": "uuid",
-    "contact_id": "uuid"
-  }
+  "data": { "conversation_id": "uuid", "contact_id": "uuid" }
 }
 ```
-
-Use an outbox pattern for reliable publication of database changes to queues or automation systems. Consumers must be idempotent.
 
 ---
 
@@ -1033,7 +945,7 @@ Use an outbox pattern for reliable publication of database changes to queues or 
 - Customer explicitly requests a person.
 - AI confidence or retrieval quality is insufficient.
 - Complaint or sensitive issue is detected.
-- Tool execution fails repeatedly.
+- The model or retrieval fails repeatedly.
 - Business policy requires staff approval.
 - The agent reaches a configured turn or time limit.
 
@@ -1078,17 +990,11 @@ Workspace
 ├── Customers
 ├── AI Assistant
 │   ├── Configuration
-│   ├── Capabilities
 │   ├── Test Assistant
 │   └── Versions
 ├── Knowledge Base
 ├── WhatsApp
-├── Automations
-├── Business Settings
-│   ├── Services
-│   ├── Staff
-│   ├── Availability
-│   └── Business Profile
+├── Business Profile
 ├── Team & Roles
 ├── Analytics
 └── Subscription & Usage
@@ -1112,11 +1018,13 @@ Platform
 
 ### 13.3 Key screens and acceptance criteria
 
-**Onboarding**
-- User can create a workspace.
-- User selects industry and timezone.
-- User sees a checklist of remaining setup steps.
-- User cannot activate an agent until mandatory setup is complete.
+**Tenant creation (operator)**
+- Operator enters business name, timezone and the admin's email.
+- The invitation can be re-sent; its status is visible.
+
+**Setup (tenant admin)**
+- Admin sees a checklist of remaining setup steps.
+- Admin cannot activate an agent until mandatory setup is complete.
 
 **WhatsApp connection**
 - Shows connection status and connected number.
@@ -1124,9 +1032,7 @@ Platform
 - Does not expose access tokens to the browser.
 
 **Agent configuration**
-- User can choose a template.
 - User can edit business-specific instructions within safe limits.
-- User can enable/disable capabilities.
 - Changes are versioned.
 - User can test before publishing.
 
@@ -1178,8 +1084,7 @@ Store plan entitlements as structured data, for example:
   "max_agents": 1,
   "included_ai_conversations": 500,
   "max_team_members": 3,
-  "knowledge_storage_mb": 500,
-  "workflow_executions": 1000
+  "knowledge_storage_mb": 500
 }
 ```
 
@@ -1253,14 +1158,12 @@ Security is a release requirement, not a later enhancement.
 
 ### 15.4 AI safety
 
-- Use allowlisted tools.
-- Validate every tool argument.
-- Require customer confirmation for bookings, cancellations and other consequential actions.
+- The assistant performs no actions.
 - Do not let retrieved documents override system policy.
 - Do not expose other customers' records.
 - Use safe fallback and human escalation.
-- Maintain an evaluation set for hallucination, tool correctness and tenant isolation.
-- For healthcare, limit the first release to administrative workflows and require clinical oversight for any future clinical functionality.
+- Maintain an evaluation set for hallucination, grounding and tenant isolation.
+- A tenant in a regulated field (health, legal, finance) gets information from its own documents only, never advice.
 
 ### 15.5 Meta platform compliance
 
@@ -1277,8 +1180,7 @@ Every inbound message should have a correlation ID carried through:
 - Queue job.
 - Conversation turn.
 - LangGraph run.
-- Tool calls.
-- n8n execution.
+- Retrieval.
 - Outbound message.
 
 ### 16.2 Metrics
@@ -1291,7 +1193,6 @@ Platform metrics:
 - LLM request latency and error rate.
 - Token usage and cost by tenant.
 - RAG latency and retrieval failures.
-- Tool call success/failure.
 - Human handoff rate.
 - Active tenants and subscriptions.
 
@@ -1300,8 +1201,7 @@ Tenant metrics:
 - AI-handled conversations.
 - Human handoffs.
 - Average first response time.
-- Appointment enquiries and bookings.
-- Failed actions.
+- Questions answered from knowledge, and questions it could not answer.
 
 ### 16.3 Alerts
 
@@ -1343,10 +1243,9 @@ Local Compose should include:
 - `scheduler`
 - `postgres`
 - `redis`
-- `n8n`
 - optional `nginx`
 
-Use health checks and persistent volumes for PostgreSQL, Redis where appropriate, and n8n data.
+Use health checks and persistent volumes for PostgreSQL, Redis where appropriate, and uploaded documents.
 
 ### 17.2 Environment variables
 
@@ -1385,8 +1284,7 @@ AWS_S3_BUCKET=
 AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 
-N8N_ENCRYPTION_KEY=replace_for_local_only
-N8N_WEBHOOK_BASE_URL=
+STORAGE_BACKEND=local
 ```
 
 Do not commit real `.env` files. Production secrets must come from a secrets manager, not Compose environment files stored in source control.
@@ -1405,6 +1303,8 @@ Do not commit real `.env` files. Production secrets must come from a secrets man
 ---
 
 ## 18. Sprint-by-Sprint Implementation Plan
+
+**Sprints 1–5 are built** (Sprint 5 includes the information-only rule). They are kept below as planned at the time.
 
 Target: approximately 12–16 weeks for one primary developer working part-time, subject to external account approvals and pilot feedback. Each sprint has a demonstrable exit condition. Do not move forward with unresolved tenant-isolation or message-delivery defects.
 
@@ -1448,7 +1348,7 @@ Deliverable: Running local platform skeleton.
 Tasks:
 - Implement user registration and login.
 - Implement access/refresh token lifecycle.
-- Implement tenant creation during onboarding.
+- Implement tenant creation during onboarding. *(Revision 1.1: Sprint 6 replaces this with operator-only creation.)*
 - Implement tenant membership and roles.
 - Add tenant context middleware/dependency.
 - Add repository tenant filters.
@@ -1574,82 +1474,63 @@ Tests:
 - LLM timeout and provider error.
 - Token limit and graph step limit.
 - Prompt injection test cases.
-- No fabricated booking confirmation.
+- No claim to have booked or changed anything.
 - Usage metering for successful and failed model calls.
 
 Deliverable: Multi-tenant AI conversation engine.
 
-### Sprint 6 — Knowledge Base and RAG
+### Sprint 6 — Operator-Created Tenants and the Knowledge Base
 
-**Objective:** Allow businesses to answer questions from their own documents.
-
-Tasks:
-- Add S3 storage adapter.
-- Implement secure document upload.
-- Validate MIME type, file size and file content.
-- Add document ingestion worker.
-- Extract PDF/DOCX/TXT content.
-- Chunk and embed documents.
-- Persist chunks and vectors using pgvector.
-- Implement tenant-filtered retrieval.
-- Return source metadata.
-- Add document status and re-index APIs.
-- Build knowledge base screens.
-
-Acceptance criteria:
-- Tenant can upload and process supported documents.
-- Agent answers from relevant tenant content.
-- Tenant A cannot retrieve Tenant B's chunks.
-- Failed ingestion is visible and retryable.
-- Deleted documents are excluded from future retrieval.
-- Low-quality retrieval does not lead to invented facts.
-
-Tests:
-- Supported and unsupported file types.
-- Oversized and malformed files.
-- Empty documents.
-- Tenant isolation.
-- Document deletion and re-indexing.
-- Retrieval relevance evaluation set.
-- Prompt injection embedded in uploaded content.
-
-Deliverable: Tenant-specific RAG.
-
-### Sprint 7 — Salon Business Tools, MCP and n8n
-
-**Objective:** Let the assistant execute controlled business operations.
+**Objective:** Only the operator creates tenants; each tenant's assistant answers from its own documents.
 
 Tasks:
-- Add services, prices, staff and business-hours management.
-- Implement availability calculation using tenant timezone.
-- Implement appointment creation, cancellation and rescheduling.
-- Add concurrency-safe booking rules.
-- Define typed business-tool contracts.
-- Expose selected tools through MCP.
-- Add tenant-aware tool authorization.
-- Deploy n8n with secured credentials.
-- Create event-driven workflows for confirmation, reminders and handoff notifications.
-- Add outbox/event publishing and idempotent consumers.
+- Add operator tenant creation with an emailed admin invitation (first admin has the `owner` role).
+- Remove the public registration route and screen. Existing tenants are unaffected. Tests create tenants through the
+  operator path or a service helper.
+- Add the storage adapter (local disk now, S3 at deployment).
+- Implement document upload, validating type, size and content.
+- Add the ingestion worker: extract PDF, DOCX, TXT and CSV text, chunk, embed, store with pgvector.
+- Implement tenant-filtered retrieval with source document IDs, and feed it to the assistant.
+- Add document list, status, delete and re-index APIs.
+- Meter embedding tokens.
 
 Acceptance criteria:
-- AI can query actual services and prices.
-- AI can check actual availability.
-- Booking is created only after customer confirmation.
-- Concurrent booking attempts cannot double-book a staff slot.
-- MCP tools cannot access another tenant.
-- n8n workflows receive validated tenant-scoped events.
-- Workflow failure is recorded and visible.
+- A visitor cannot create a tenant; the operator can, and the invited admin can sign in.
+- A tenant admin can upload supported documents and see them become ready or failed.
+- The assistant answers from the tenant's documents and says when they do not contain the answer.
+- Tenant A cannot list, retrieve or be answered from Tenant B's documents.
+- Deleted documents are excluded from later answers.
 
 Tests:
-- Availability across timezone and daylight-saving boundaries where applicable.
-- Booking conflict.
-- Duplicate booking request.
-- Cancellation of invalid booking.
-- Unauthorized tool call.
-- n8n duplicate event.
-- Workflow timeout and retry.
+- Invitation flow and refused self-registration.
+- Supported, unsupported, oversized, malformed and empty files.
+- Tenant isolation at API, database and retrieval.
+- Deletion and re-indexing.
+- Retrieval relevance set.
+- Prompt injection inside an uploaded document.
 
-Deliverable: End-to-end salon enquiry and booking automation.
+Deliverable: Tenant-specific answers from documents.
+
+### Sprint 7 — Operator and Tenant Admin Screens
+
+**Objective:** Run the whole flow in the browser, without the API or command line.
+
+Tasks:
+- Operator screen: create tenants, re-send invitations, see status.
+- Tenant admin screens: upload and manage documents with their status.
+- Assistant screen: instructions, try questions, switch on and off.
+- Setup checklist and permission-aware navigation.
+
+Acceptance criteria:
+- The operator creates a business and a new admin takes it to a live assistant using only the browser.
+- A tenant user cannot see operator screens or another tenant's data.
+- Upload, processing and failure states are visible.
+
+Tests:
+- Route permissions, and API authorization behind every screen action.
+- Happy path; empty, loading and error states.
+
+Deliverable: A usable self-service tenant portal.
 
 ### Sprint 8 — Inbox and Human Handoff
 
@@ -1685,37 +1566,27 @@ Tests:
 
 Deliverable: Operational customer support inbox.
 
-### Sprint 9 — Client Portal and Platform Admin
+### Sprint 9 — Platform Admin and Operations Views
 
 **Objective:** Make the platform manageable without direct database changes.
 
 Tasks:
-- Build client dashboard overview.
-- Build onboarding checklist.
-- Build WhatsApp connection screen.
-- Build agent configuration and test screen.
-- Build knowledge base screens.
-- Build inbox screens.
-- Build salon services/staff/availability screens.
-- Build platform admin tenant list and detail.
-- Build platform usage and failed-job views.
-- Add permission-aware navigation and route guards.
+- Dashboard overview for tenants.
+- WhatsApp connection screen.
+- Platform tenant detail, usage and failed-job views.
+- Suspend and reactivate tenants.
 
 Acceptance criteria:
-- A tenant owner can complete setup through the UI.
 - A tenant user cannot access platform admin screens.
-- Agent changes are versioned.
 - Client sees connection and ingestion status.
 - Admin can suspend/reactivate a tenant through an audited operation.
 
 Tests:
-- Frontend route permissions.
-- API authorization for every screen action.
-- Onboarding happy path.
+- Frontend route permissions and API authorization.
 - Empty, loading and error states.
 - Responsive layout smoke tests.
 
-Deliverable: Usable client and platform administration portals.
+Deliverable: Platform administration portal.
 
 ### Sprint 10 — Billing, Plans and Usage Enforcement
 
@@ -1751,37 +1622,28 @@ Tests:
 
 Deliverable: Commercial subscription and metering.
 
-### Sprint 11 — Industry Templates and Self-Service Configuration
+### Sprint 11 — Answer Quality and Optional Integrations
 
-**Objective:** Make onboarding repeatable and reduce custom development.
+**Objective:** Measure and improve answers, and add only the integrations pilots need.
 
 Tasks:
-- Define versioned industry template schema.
-- Build Salon Assistant template.
-- Define reusable capability catalogue.
-- Add template-to-agent provisioning.
-- Add default prompts and safety policies.
-- Add configurable FAQ/knowledge checklist.
-- Add template validation.
-- Add onboarding wizard.
-- Prepare Healthcare Receptionist template as an administrative-only pilot template.
-- Document how to add a new industry without modifying core tenant logic.
+- Build an evaluation set per pilot tenant and measure grounding and unanswered questions.
+- Show tenants the questions the assistant could not answer, so they can add documents.
+- Tune chunking and retrieval against the evaluation set.
+- If a pilot needs it, add one n8n workflow or one read-only MCP tool (§11).
 
 Acceptance criteria:
-- A new salon tenant can be provisioned from a template.
-- Template changes do not silently overwrite tenant customizations.
-- Template version is recorded.
-- Disabled capabilities cannot be called by the agent.
-- Healthcare template does not provide diagnosis or prescription advice.
+- Unsupported-claim rate is measured and reported.
+- A tenant can see unanswered questions, only its own.
+- Any integration receives validated, tenant-scoped data and its failures are visible.
 
 Tests:
-- Template provisioning.
-- Template upgrade with customized tenant configuration.
-- Disabled tool invocation.
-- Invalid configuration rejection.
-- Industry-specific safety evaluation.
+- Evaluation run is repeatable.
+- Tenant isolation for reports and integrations.
 
-Deliverable: Reusable industry template system.
+Deliverable: Measured answer quality.
+
+---
 
 ### Sprint 12 — Hardening, Pilot and Production Release
 
@@ -1819,31 +1681,30 @@ Deliverable: Production pilot release.
 
 | Test type | Scope |
 |---|---|
-| Unit | Services, validators, pricing, availability, state transitions |
+| Unit | Services, validators, chunking, state transitions |
 | Integration | Database, RLS, Redis, Meta adapter, LLM adapter, S3 |
-| Contract | API schemas, MCP tools, event payloads |
-| End-to-end | WhatsApp enquiry through AI reply and business action |
+| Contract | API schemas, event payloads |
+| End-to-end | WhatsApp question through grounded AI reply |
 | Security | Tenant isolation, authorization, secrets and injection |
 | Load | Webhook throughput, queue processing, concurrent conversations |
-| AI evaluation | Groundedness, intent, tool selection, handoff and refusal |
+| AI evaluation | Groundedness, retrieval, intent, handoff and refusal |
 
 ### 19.2 Critical end-to-end scenarios
 
-1. New customer sends a salon service enquiry.
-2. Agent answers using the tenant's service catalogue.
-3. Customer asks for a price; agent returns the configured price.
-4. Customer asks for an appointment; agent gathers required fields.
-5. Agent checks availability through the business service.
-6. Customer confirms a slot; backend creates one booking.
-7. Confirmation is sent and persisted.
-8. Duplicate webhook does not create another booking.
-9. Customer asks for a human; AI pauses and staff is notified.
-10. Staff replies; customer receives the human response.
-11. Staff resumes AI; subsequent turns return to the agent.
-12. Tenant A attempts to access Tenant B's conversation, document or tool; access is denied.
-13. LLM provider fails; customer receives a safe fallback or handoff.
-14. WhatsApp send fails; outbound job is retried or marked failed.
-15. Tenant reaches plan limit; configured limit behaviour is applied.
+1. Operator creates a tenant; its admin accepts the invitation.
+2. Admin uploads documents; they become ready.
+3. Customer asks a question the documents answer; the reply matches them.
+4. Customer asks something they do not cover; the assistant says it does not have it.
+5. Customer asks to book or order; the assistant says it gives information only.
+6. Admin deletes a document; later answers no longer use it.
+7. Duplicate webhook does not produce a second reply.
+8. Customer asks for a human; AI pauses and staff is notified.
+9. Staff replies; customer receives the human response.
+10. Staff resumes AI; subsequent turns return to the agent.
+11. Tenant A attempts to access Tenant B's conversation or document; access is denied.
+12. LLM provider fails; customer receives a safe fallback or handoff.
+13. WhatsApp send fails; outbound job is retried or marked failed.
+14. Tenant reaches plan limit; configured limit behaviour is applied.
 
 ### 19.3 AI evaluation dataset
 
@@ -1852,15 +1713,14 @@ Maintain a versioned dataset containing:
 - Ambiguous questions.
 - Out-of-scope requests.
 - Incorrect or adversarial instructions.
-- Requests requiring a business tool.
-- Requests requiring customer confirmation.
+- Requests to perform an action, which must be declined.
+- Questions the documents do not answer.
 - Requests requiring human handoff.
 - Tenant-isolation probes.
 
 Measure:
 - Intent classification accuracy.
-- Correct tool selection.
-- Tool argument validity.
+- Retrieval relevance.
 - Factual grounding.
 - Unsupported claim rate.
 - Handoff precision/recall.
@@ -1954,7 +1814,7 @@ Use load tests to identify whether API, database, queue, LLM provider or WhatsAp
 ## 22. Product Analytics and Business Metrics
 
 Platform metrics:
-- Registered tenants.
+- Tenants created.
 - Activated tenants.
 - Paid tenants.
 - Monthly recurring revenue.
@@ -1969,8 +1829,8 @@ Tenant-facing metrics:
 - Conversations handled by AI.
 - Conversations handed to staff.
 - Average first response time.
-- Bookings created.
-- Booking conversion rate.
+- Questions answered from knowledge.
+- Questions not answered.
 - Missed/failed interactions.
 - Repeat customer enquiries.
 
@@ -2017,12 +1877,12 @@ A story is not done merely because it works on the developer's machine.
 | Meta onboarding delays | Pilot delay | Start with test account and assisted onboarding |
 | Meta policy/pricing changes | Cost or workflow changes | Keep provider adapter and pricing config isolated |
 | Cross-tenant data leakage | Critical security incident | RLS, tenant context, security tests |
-| LLM hallucination | Incorrect business information | RAG, deterministic tools, validation and handoff |
-| Duplicate webhooks | Duplicate actions | Idempotency keys and unique constraints |
+| LLM hallucination | Incorrect business information | Grounding in documents, evaluation set, validation and handoff |
+| Duplicate webhooks | Duplicate replies | Idempotency keys and unique constraints |
 | Queue outage | Delayed replies | Durable events, retries, monitoring and recovery |
 | LLM cost spikes | Margin erosion | Per-tenant budgets, token limits and usage alerts |
-| Customer-specific customizations | Product complexity | Templates and supported extension points |
-| n8n credential leakage | Tenant compromise | Restricted workflows and secure credential storage |
+| Customer-specific customizations | Product complexity | Per-tenant configuration and documents only |
+| Malicious or wrong uploaded document | Bad answers for that tenant | Validation, instructions/data separation, tenant isolation, delete |
 | Provider outage | Customer experience impact | Safe fallback and human handoff |
 | Sensitive data exposure | Legal and reputational impact | Data minimization, access control, retention and audit |
 
@@ -2035,14 +1895,11 @@ A pilot tenant is ready when:
 - [ ] Business profile and timezone are configured.
 - [ ] WhatsApp number is connected and verified.
 - [ ] Consent and opt-out handling are configured.
-- [ ] Industry template is provisioned.
-- [ ] Business services and prices are correct.
-- [ ] Staff and working hours are configured.
-- [ ] Knowledge documents are processed successfully.
+- [ ] Tenant admin has accepted the invitation.
+- [ ] Knowledge documents are processed successfully and their contents are current.
 - [ ] Agent has passed the test question set.
 - [ ] Human staff users are invited.
 - [ ] Human handoff has been tested.
-- [ ] Booking and cancellation flows have been tested.
 - [ ] Message templates are approved where required.
 - [ ] Usage and billing plan are visible.
 - [ ] Tenant isolation checks pass.
@@ -2052,15 +1909,10 @@ A pilot tenant is ready when:
 
 ## 26. Immediate Next Actions
 
-Before Sprint 1:
-
-1. Confirm product name and domain later; do not block engineering on branding.
-2. Create the Git repository and issue tracker.
-3. Create the Meta developer app and WhatsApp test setup.
-4. Confirm the first salon pilot's actual booking rules and business data.
-5. Freeze the MVP acceptance criteria.
-6. Create architecture decision records for tenancy, queueing, RLS, agent state and provider integration.
-7. Start Sprint 1.
+1. Build Sprint 6 (operator-created tenants and the knowledge base).
+2. Collect a pilot tenant's real documents and typical customer questions.
+3. Choose the embedding model and record it in a decision record.
+4. Build the Sprint 7 screens.
 
 ### Recommended first implementation sequence
 
@@ -2091,7 +1943,7 @@ Persist AI response and usage
 Send response through WhatsApp
 ```
 
-Then add RAG, salon tools, booking, inbox and billing incrementally.
+This slice is built. Next: the knowledge base, admin screens, inbox and billing.
 
 **The first major proof of the architecture is two independent tenants using the same runtime, with different WhatsApp accounts, agent configurations and isolated conversations.**
 
