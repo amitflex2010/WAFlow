@@ -16,8 +16,9 @@
 1. **Generic.** The platform serves any business. There is no salon or other industry workflow and no industry template.
 2. **Information only.** The assistant answers questions from what the business gives it. It does not book, order,
    change or cancel anything.
-3. **Only the platform operator creates tenants.** There is no public sign-up. The operator creates the business and
-   its tenant admin; the admin does the rest.
+3. **Only the super admin creates tenants.** There is no public sign-up. The super admin (the platform operator,
+   above all tenants) has a separate screen to add a tenant with its configuration and credentials; the tenant admin
+   then signs in and configures the knowledge base.
 4. **Each tenant has its own knowledge base**, built from documents its admin uploads. The assistant answers that
    tenant's WhatsApp customers from it, and never from another tenant's.
 
@@ -33,9 +34,10 @@ never a code deployment.
 
 ### How it is used
 
-1. The platform operator creates a tenant and invites its tenant admin by email.
-2. The operator connects the tenant's WhatsApp Business number.
-3. The tenant admin accepts the invitation and signs in.
+1. The super admin signs in to the super admin screen.
+2. They add a tenant: business name and timezone, the tenant admin's name, email and temporary password, and the
+   business's WhatsApp Business account ID, phone number ID and access token.
+3. The tenant admin signs in on the tenant screen and sets their own password.
 4. The admin uploads documents: FAQs, price lists, catalogues, policies.
 5. The admin sets how the assistant should behave, tries questions, and switches it on.
 6. A customer asks on WhatsApp; the assistant replies with information from that tenant's knowledge base, or says it
@@ -65,7 +67,7 @@ The first commercial MVP supports multiple tenants, each with its own WhatsApp n
 
 | Capability | MVP requirement |
 |---|---|
-| Tenant creation | The platform operator creates a tenant and invites its admin |
+| Tenant creation | The super admin adds a tenant, its admin's login and its WhatsApp connection on a separate screen |
 | Authentication | Login, logout, password reset, access tokens |
 | Tenant isolation | Tenant-scoped access and PostgreSQL RLS |
 | WhatsApp | Connect one WhatsApp number per tenant |
@@ -556,12 +558,12 @@ All authenticated client APIs derive tenant context from the user's verified mem
 | POST | `/auth/login` | Authenticate |
 | POST | `/auth/refresh` | Refresh access token |
 | POST | `/auth/logout` | Revoke refresh session |
-| POST | `/auth/accept-invitation` | Tenant admin or staff sets a password and joins |
+| POST | `/auth/accept-invitation` | Staff set a password and join |
 | POST | `/auth/forgot-password` | Start password reset |
 | POST | `/auth/reset-password` | Complete password reset |
 | GET | `/auth/me` | Current user and memberships |
 
-There is no registration route. Accounts come from invitations.
+There is no registration route. The super admin creates each tenant's first account; staff join by invitation.
 
 ### 7.2 Tenant and onboarding
 
@@ -587,7 +589,7 @@ There is no registration route. Accounts come from invitations.
 | GET | `/whatsapp/accounts/{id}/status` | Check connection status |
 | DELETE | `/whatsapp/accounts/{id}` | Disconnect account |
 
-The connect/session and callback implementation must follow the current Meta onboarding requirements and token exchange process. Never accept arbitrary access tokens from a browser and store them without server-side validation.
+The connect/session and callback implementation must follow the current Meta onboarding requirements and token exchange process. Never accept arbitrary access tokens from a browser and store them without server-side validation. The super admin screen sends a token once; the server checks it with Meta, stores it encrypted and never returns it.
 
 ### 7.4 Agents and knowledge
 
@@ -639,8 +641,9 @@ Use pre-signed S3 uploads for larger files. Validate MIME type, size and file co
 
 ### 7.7 Platform admin
 
-- `POST /platform/tenants`: create a tenant and invite its admin
-- `POST /platform/tenants/{id}/invitations`: re-send or add an admin invitation
+- `POST /platform/tenants`: create a tenant with its admin login and, optionally, its WhatsApp connection
+- `PUT /platform/tenants/{id}/whatsapp`: connect or replace the number and token
+- `POST /platform/tenants/{id}/admin-password`: set a new temporary password
 - `GET /platform/tenants`
 - `GET /platform/tenants/{id}`
 - `PATCH /platform/tenants/{id}/status`
@@ -1018,9 +1021,15 @@ Platform
 
 ### 13.3 Key screens and acceptance criteria
 
-**Tenant creation (operator)**
-- Operator enters business name, timezone and the admin's email.
-- The invitation can be re-sent; its status is visible.
+**Super admin screen**
+- Separate from the tenant screens; only a super admin can open it.
+- Lists tenants with their status and WhatsApp connection.
+- Adds a tenant: business details, admin login, WhatsApp details.
+- A rejected token or number is explained and can be corrected without creating a second tenant.
+- Passwords and tokens are never shown again.
+
+Platform-wide credentials (the model provider key, the Meta app secret and webhook verify token) stay in server
+configuration, not on any screen.
 
 **Setup (tenant admin)**
 - Admin sees a checklist of remaining setup steps.
@@ -1348,7 +1357,7 @@ Deliverable: Running local platform skeleton.
 Tasks:
 - Implement user registration and login.
 - Implement access/refresh token lifecycle.
-- Implement tenant creation during onboarding. *(Revision 1.1: Sprint 6 replaces this with operator-only creation.)*
+- Implement tenant creation during onboarding. *(Revision 1.1: Sprint 6 replaces this with super-admin-only creation.)*
 - Implement tenant membership and roles.
 - Add tenant context middleware/dependency.
 - Add repository tenant filters.
@@ -1479,58 +1488,60 @@ Tests:
 
 Deliverable: Multi-tenant AI conversation engine.
 
-### Sprint 6 — Operator-Created Tenants and the Knowledge Base
+### Sprint 6 — Super Admin Screen and Tenant Sign-In
 
-**Objective:** Only the operator creates tenants; each tenant's assistant answers from its own documents.
+**Objective:** The super admin adds tenants in the browser; nobody else can.
 
 Tasks:
-- Add operator tenant creation with an emailed admin invitation (first admin has the `owner` role).
+- Super admin screen: list tenants; add one with its admin login and WhatsApp connection; replace the connection;
+  set a new temporary password.
+- Super admin APIs behind it, reusing the existing platform administrator permission and WhatsApp connection checks.
+- Tenant admin sign-in; a temporary password must be changed before anything else.
 - Remove the public registration route and screen. Existing tenants are unaffected. Tests create tenants through the
-  operator path or a service helper.
+  super admin path or a service helper.
+- Audit every super admin action.
+
+Acceptance criteria:
+- A visitor cannot create a tenant.
+- The super admin adds a tenant and its admin can sign in and change the password.
+- A wrong WhatsApp token is reported, and nothing secret is returned or logged.
+- A tenant user cannot open the super admin screen or call its APIs.
+
+Tests:
+- Permissions on every super admin route.
+- Refused self-registration.
+- Duplicate email, duplicate phone number, rejected token.
+- Forced password change.
+
+Deliverable: Tenant onboarding by the super admin.
+
+### Sprint 7 — Knowledge Base and Tenant Screens
+
+**Objective:** Each tenant's assistant answers from the documents its admin uploads.
+
+Tasks:
 - Add the storage adapter (local disk now, S3 at deployment).
 - Implement document upload, validating type, size and content.
 - Add the ingestion worker: extract PDF, DOCX, TXT and CSV text, chunk, embed, store with pgvector.
 - Implement tenant-filtered retrieval with source document IDs, and feed it to the assistant.
 - Add document list, status, delete and re-index APIs.
 - Meter embedding tokens.
+- Tenant screens: documents with their status; assistant instructions, try questions, switch on and off.
 
 Acceptance criteria:
-- A visitor cannot create a tenant; the operator can, and the invited admin can sign in.
-- A tenant admin can upload supported documents and see them become ready or failed.
+- A tenant admin uploads supported documents and sees them become ready or failed.
 - The assistant answers from the tenant's documents and says when they do not contain the answer.
 - Tenant A cannot list, retrieve or be answered from Tenant B's documents.
 - Deleted documents are excluded from later answers.
 
 Tests:
-- Invitation flow and refused self-registration.
 - Supported, unsupported, oversized, malformed and empty files.
 - Tenant isolation at API, database and retrieval.
 - Deletion and re-indexing.
 - Retrieval relevance set.
 - Prompt injection inside an uploaded document.
 
-Deliverable: Tenant-specific answers from documents.
-
-### Sprint 7 — Operator and Tenant Admin Screens
-
-**Objective:** Run the whole flow in the browser, without the API or command line.
-
-Tasks:
-- Operator screen: create tenants, re-send invitations, see status.
-- Tenant admin screens: upload and manage documents with their status.
-- Assistant screen: instructions, try questions, switch on and off.
-- Setup checklist and permission-aware navigation.
-
-Acceptance criteria:
-- The operator creates a business and a new admin takes it to a live assistant using only the browser.
-- A tenant user cannot see operator screens or another tenant's data.
-- Upload, processing and failure states are visible.
-
-Tests:
-- Route permissions, and API authorization behind every screen action.
-- Happy path; empty, loading and error states.
-
-Deliverable: A usable self-service tenant portal.
+Deliverable: Tenant-specific answers from documents, run from the browser.
 
 ### Sprint 8 — Inbox and Human Handoff
 
@@ -1691,7 +1702,7 @@ Deliverable: Production pilot release.
 
 ### 19.2 Critical end-to-end scenarios
 
-1. Operator creates a tenant; its admin accepts the invitation.
+1. Super admin adds a tenant; its admin signs in.
 2. Admin uploads documents; they become ready.
 3. Customer asks a question the documents answer; the reply matches them.
 4. Customer asks something they do not cover; the assistant says it does not have it.
@@ -1895,7 +1906,7 @@ A pilot tenant is ready when:
 - [ ] Business profile and timezone are configured.
 - [ ] WhatsApp number is connected and verified.
 - [ ] Consent and opt-out handling are configured.
-- [ ] Tenant admin has accepted the invitation.
+- [ ] Tenant admin has signed in and changed the temporary password.
 - [ ] Knowledge documents are processed successfully and their contents are current.
 - [ ] Agent has passed the test question set.
 - [ ] Human staff users are invited.
@@ -1909,10 +1920,10 @@ A pilot tenant is ready when:
 
 ## 26. Immediate Next Actions
 
-1. Build Sprint 6 (operator-created tenants and the knowledge base).
+1. Build Sprint 6 (super admin screen and tenant sign-in).
 2. Collect a pilot tenant's real documents and typical customer questions.
 3. Choose the embedding model and record it in a decision record.
-4. Build the Sprint 7 screens.
+4. Build Sprint 7 (knowledge base and tenant screens).
 
 ### Recommended first implementation sequence
 
