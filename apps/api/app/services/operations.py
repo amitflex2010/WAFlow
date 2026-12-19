@@ -125,10 +125,14 @@ def failed_jobs(db: Session, days: int, limit: int) -> list[FailedJob]:
     return sorted(found, key=lambda job: job.at, reverse=True)[:limit]
 
 
+def _no_counts() -> dict[str, dict[str, int]]:
+    return {"events": {}, "outbound": {}, "runs": {}}
+
+
 def queue_counts(db: Session) -> dict[str, dict[str, int]]:
-    counts: dict[str, dict[str, int]] = {"events": {}, "outbound": {}}
+    counts = _no_counts()
     for row in db.execute(text("select name, status, total from queue_metrics()")):
-        counts[row.name][row.status] = row.total
+        counts.setdefault(row.name, {})[row.status] = row.total
     return counts
 
 
@@ -145,8 +149,7 @@ def count_workers() -> int:
 
 def health(db: Session) -> Health:
     """Each part is asked on its own, so one being down does not hide the others."""
-    database = True
-    counts: dict[str, dict[str, int]] = {"events": {}, "outbound": {}}
+    database, counts = True, _no_counts()
     try:
         counts = queue_counts(db)
     except SQLAlchemyError:

@@ -131,6 +131,7 @@ test("health shows what is up, what is down and what is waiting", async () => {
         queues: {},
         events: { unresolved: 2 },
         outbound: { queued: 4 },
+        runs: { succeeded: 6 },
       }),
   });
   await view("Health");
@@ -140,6 +141,7 @@ test("health shows what is up, what is down and what is waiting", async () => {
   expect(screen.getByText("Workers: none answering")).toBeTruthy();
   expect(screen.getByText("unresolved: 2")).toBeTruthy();
   expect(screen.getByText("queued: 4")).toBeTruthy();
+  expect(screen.getByText("succeeded: 6")).toBeTruthy();
 });
 
 test("a view that cannot load says why", async () => {

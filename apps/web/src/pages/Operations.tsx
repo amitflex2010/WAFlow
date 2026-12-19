@@ -152,6 +152,7 @@ export function SystemHealth() {
           <Counts title="Jobs waiting" counts={data.queues} />
           <Counts title="Events from WhatsApp" counts={data.events} />
           <Counts title="Outgoing messages" counts={data.outbound} />
+          <Counts title="Assistant answers" counts={data.runs} />
         </>
       )}
     </section>

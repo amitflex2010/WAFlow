@@ -60,4 +60,4 @@ def test_queue_metrics_are_for_platform_admins(client, register, login, meta, jo
     cli.main(["grant-platform-admin", "asha@example.com"])
     response = client.get("/api/v1/platform/queue")
 
-    assert response.json() == {"events": {"received": 1}, "outbound": {}}
+    assert response.json() == {"events": {"received": 1}, "outbound": {}, "runs": {}}

@@ -137,7 +137,7 @@ def test_health_reports_each_part_and_survives_one_being_down(client, login, wor
     found = client.get(f"{PLATFORM}/health").json()
 
     assert (found["database"], found["queue_broker"], found["workers"], found["queues"]) == (True, True, 1, {"ai": 3})
-    assert found["events"] == {} and found["outbound"] == {}
+    assert found["events"] == {} and found["outbound"] == {} and found["runs"] == {}
 
     def broken():
         raise ConnectionError("down")
@@ -174,3 +174,13 @@ def test_the_super_admin_disconnects_a_number(client, login, world):
     assert client.get(f"{PLATFORM}/tenants/{world}").json()["whatsapp"] is None
     assert scalar(world, "select count(*) from audit_logs where action = 'whatsapp.disconnected'") == 1
     assert client.delete(f"{PLATFORM}/tenants/{uuid.uuid4()}/whatsapp").status_code == 404
+
+
+def test_health_and_queue_counts_include_assistant_runs(client, jobs, login, world, monkeypatch):
+    monkeypatch.setattr(operations, "count_workers", lambda: 1)
+    make_agent(world)
+    receive(client, jobs, "m1")
+    as_admin(login)
+
+    assert client.get(f"{PLATFORM}/health").json()["runs"] == {"succeeded": 1}
+    assert client.get(f"{PLATFORM}/queue").json()["runs"] == {"succeeded": 1}

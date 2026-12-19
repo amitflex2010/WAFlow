@@ -103,6 +103,7 @@ export type Health = {
   queues: Record<string, number>;
   events: Record<string, number>;
   outbound: Record<string, number>;
+  runs: Record<string, number>;
 };
 export type WhatsAppAccount = { id: string; display_phone_number: string; connection_status: string };
 

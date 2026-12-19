@@ -45,3 +45,4 @@ class Health(BaseModel):
     queues: dict[str, int]
     events: dict[str, int]
     outbound: dict[str, int]
+    runs: dict[str, int]
