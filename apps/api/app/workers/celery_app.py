@@ -23,7 +23,12 @@ celery_app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
-    beat_schedule={"sweep-unfinished-work": {"task": "system.sweep", "schedule": 30.0}},
+    beat_schedule={
+        "sweep-unfinished-work": {"task": "system.sweep", "schedule": 30.0},
+        "heartbeat": {"task": "system.heartbeat", "schedule": 60.0},
+        "check-for-trouble": {"task": "system.check", "schedule": 300.0},
+        "remove-old-content": {"task": "system.purge", "schedule": 86400.0},
+    },
     task_routes={
         "inbound.*": {"queue": "inbound"},
         "outbound.*": {"queue": "outbound"},

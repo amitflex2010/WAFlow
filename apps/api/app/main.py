@@ -18,6 +18,7 @@ from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.middleware.origin import check_origin
 from app.middleware.request_log import log_request
+from app.middleware.security_headers import security_headers
 from app.middleware.upload_limit import limit_upload
 
 configure_logging()
@@ -27,6 +28,7 @@ app = FastAPI(title="WAFlow AI")
 app.middleware("http")(limit_upload)
 app.middleware("http")(check_origin)
 app.middleware("http")(log_request)
+app.middleware("http")(security_headers)
 install_error_handlers(app)
 app.include_router(health.router)
 app.include_router(auth.router)

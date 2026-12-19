@@ -18,6 +18,19 @@ class Settings(BaseSettings):
     smtp_host: str = "mailpit"
     smtp_port: int = 1025
     mail_from: str = "WAFlow AI <no-reply@waflow.local>"
+    # A real mail service needs these; the development catcher does not.
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+    # "production" refuses to start with development settings.
+    environment: str = "development"
+    message_retention_days: int = 365
+    event_retention_days: int = 30
+    # What the model costs per million tokens, from the provider's price list. 0: no estimate is shown.
+    llm_input_price_per_million: float = 0
+    llm_output_price_per_million: float = 0
+    embedding_price_per_million: float = 0
+    cost_currency: str = "USD"
     app_url: str = "http://localhost:5200"
 
     # Encrypts stored provider tokens. Production keeps them in a secrets manager instead.
@@ -44,4 +57,21 @@ class Settings(BaseSettings):
         return value
 
 
+def production_problems(found: Settings) -> list[str]:
+    """Why these settings must not serve real customers."""
+    if found.environment != "production":
+        return []
+    local = ("localhost", "127.0.0.1")
+    checks = {
+        "ENCRYPTION_KEY is missing or is the example value": len(found.encryption_key) < 32,
+        "COOKIE_SECURE is off": not found.cookie_secure,
+        "ALLOWED_ORIGINS names this machine": any(host in o for o in found.allowed_origins for host in local),
+        "APP_URL names this machine": any(host in found.app_url for host in local),
+        "MAIL_FROM is not a real address": ".local>" in found.mail_from or found.mail_from.endswith(".local"),
+    }
+    return [problem for problem, wrong in checks.items() if wrong]
+
+
 settings = Settings()  # type: ignore[call-arg]
+if problems := production_problems(settings):
+    raise RuntimeError("Not starting in production: " + "; ".join(problems) + ".")
