@@ -22,7 +22,8 @@ def _open(tenant_id):
     )
 
 
-_SAME = func.lower(func.btrim(Message.text_body))
+# The same blanks the request strips: Postgres alone would leave new lines.
+_SAME = func.lower(func.btrim(Message.text_body, " \t\r\n"))
 
 
 def listing(context: TenantContext) -> list[Unanswered]:

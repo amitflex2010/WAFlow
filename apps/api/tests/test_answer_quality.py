@@ -85,6 +85,17 @@ def test_questions_the_documents_do_not_cover_are_listed_for_the_business(client
     assert client.get(UNANSWERED).json() == []
 
 
+def test_dismissing_works_for_a_question_that_ends_in_a_new_line(client, jobs, llm, login, shop):
+    llm.decision = decision("not_found")
+    receive(client, jobs, "m1", "Do you have parking?\n")
+    login(OWNER)
+    listed = client.get(UNANSWERED).json()[0]["question"]
+
+    assert client.post(f"{UNANSWERED}/dismiss", json={"question": listed}).status_code == 204
+
+    assert client.get(UNANSWERED).json() == []
+
+
 def test_one_business_never_sees_anothers_questions_or_any_evaluation(client, jobs, llm, register, login, shop):
     other = register("bina@example.com", "Bina Bakery")["tenant_id"]
     llm.decision = decision("not_found")
