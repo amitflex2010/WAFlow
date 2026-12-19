@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, FetchedValue, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -283,3 +284,33 @@ class TenantModelKey(Base):
     last4: Mapped[str]
     last_error: Mapped[str | None]
     updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    filename: Mapped[str]
+    object_key: Mapped[str]
+    mime_type: Mapped[str]
+    size_bytes: Mapped[int]
+    sha256: Mapped[str]
+    processing_status: Mapped[str] = mapped_column(default="processing")
+    error_message: Mapped[str | None]
+    attempts: Mapped[int] = mapped_column(default=0)
+    embedding_model: Mapped[str | None]
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = set_by_database()
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+    processed_at: Mapped[datetime | None]
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    document_id: Mapped[uuid.UUID]
+    chunk_index: Mapped[int]
+    content: Mapped[str]
+    embedding: Mapped[list[float]] = mapped_column(Vector(1536))
+    created_at: Mapped[datetime] = set_by_database()

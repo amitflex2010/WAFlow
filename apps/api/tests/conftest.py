@@ -175,6 +175,12 @@ def meta(monkeypatch):
     return fake
 
 
+@pytest.fixture(autouse=True)
+def uploads(monkeypatch, tmp_path):
+    """Uploaded files go to a folder of the test's own."""
+    monkeypatch.setattr(settings, "storage_dir", str(tmp_path / "uploads"))
+
+
 @pytest.fixture(scope="session", autouse=True)
 def cheap_password_hashing():
     """Hashing is deliberately slow; tests register dozens of people."""

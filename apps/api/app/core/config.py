@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     llm_model: str = ""
     llm_reasoning_effort: str = ""
+    # Uploaded documents. Production keeps them in S3 instead.
+    storage_dir: str = "/data/uploads"
     # Its vectors must have 1536 numbers; changing it means indexing documents again.
     embedding_model: str = "text-embedding-3-small"
 

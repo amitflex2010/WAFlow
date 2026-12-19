@@ -4,6 +4,8 @@ WORKDIR /srv
 COPY apps/api/requirements.txt apps/api/requirements-dev.txt /tmp/
 RUN pip install --no-cache-dir -r /tmp/requirements-dev.txt
 RUN useradd --create-home app
+# Uploaded documents. A named volume mounted here takes this ownership.
+RUN mkdir -p /data/uploads && chown app /data/uploads
 COPY apps/api /srv
 USER app
 EXPOSE 8000

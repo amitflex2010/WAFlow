@@ -18,6 +18,7 @@ x-app-env: &app-env
   OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
   LLM_MODEL: ${LLM_MODEL:-}
   LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
 
 x-api: &api
   build:
@@ -85,6 +86,7 @@ services:
     <<: *api
     volumes:
       - ./apps/api:/srv
+      - uploads:/data/uploads
     environment: *app-env
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/srv/app", "--no-access-log"]
     ports:
@@ -105,8 +107,9 @@ services:
     <<: *api
     volumes:
       - ./apps/api:/srv
+      - uploads:/data/uploads
     environment: *app-env
-    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "2", "--queues", "inbound,outbound,ai,celery", "--loglevel", "info"]
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "2", "--queues", "inbound,outbound,ai,documents,celery", "--loglevel", "info"]
     depends_on: *ready
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
@@ -167,3 +170,4 @@ services:
 volumes:
   db-data:
   redis-data:
+  uploads:
