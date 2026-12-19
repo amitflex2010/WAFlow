@@ -172,3 +172,16 @@ def test_a_status_that_arrived_first_is_applied_when_the_send_is_recorded(accoun
     jobs.run()
 
     assert messages(account)[0][1] == "delivered"
+
+
+def test_a_contact_without_a_number_fails_visibly_and_blocks_nothing(account, jobs, meta):
+    queue(account, "one")
+    with tenant_session(account[0], "system") as context:
+        context.db.execute(text("update contacts set phone_e164 = null, provider_user_id = 'IN.1'"))
+        context.db.commit()
+
+    jobs.run()
+
+    assert messages(account)[0][1:3] == ("failed", "no_recipient")
+    assert sends(meta) == []
+    assert jobs.queued == []

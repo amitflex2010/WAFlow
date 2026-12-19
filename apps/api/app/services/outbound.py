@@ -121,7 +121,9 @@ def _send_one(context: TenantContext, message: Message) -> bool:
         .join(Conversation, Conversation.contact_id == Contact.id)
         .where(Conversation.id == message.conversation_id, Conversation.tenant_id == context.tenant_id)
     )
-    assert to
+    if not to:
+        _fail(context, message, "no_recipient")
+        return True
     message.provider_status, message.attempts = "sending", message.attempts + 1
     context.db.commit()
 
