@@ -46,7 +46,7 @@ function useLoaded<T>(fetcher: () => Promise<T>) {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-function Business({ tenant }: { tenant: TenantUsage }) {
+function Business({ tenant, currency }: { tenant: TenantUsage; currency: string }) {
   return (
     <li className="tenant">
       <h3>{tenant.name}</h3>
@@ -67,6 +67,11 @@ function Business({ tenant }: { tenant: TenantUsage }) {
         {count(tenant.tokens_shared)} on the shared key, {count(tenant.tokens_own)} on their own
       </p>
       <p>{count(tenant.failures)} failures</p>
+      {tenant.estimated_cost !== null && (
+        <p>
+          Model cost about {tenant.estimated_cost.toFixed(2)} {currency} on the shared key
+        </p>
+      )}
       <p>
         {count(tenant.unanswered)} questions not answered, {count(tenant.eval_tokens)} tokens spent on test runs
       </p>
@@ -100,7 +105,7 @@ export function Overview() {
       {data?.tenants.length === 0 && <p>No businesses yet.</p>}
       <ul>
         {data?.tenants.map((tenant) => (
-          <Business key={tenant.id} tenant={tenant} />
+          <Business key={tenant.id} tenant={tenant} currency={data.cost_currency} />
         ))}
       </ul>
     </section>
@@ -146,6 +151,32 @@ function Counts({ title, counts }: { title: string; counts: Record<string, numbe
   );
 }
 
+const WAITING: Record<string, string> = {
+  events: "Events from WhatsApp",
+  outbound: "Outgoing messages",
+  runs: "Assistant answers",
+};
+
+function Oldest({ seconds }: { seconds: Record<string, number> }) {
+  const found = Object.entries(seconds).filter(([, age]) => age >= 60);
+  return (
+    <>
+      <h3>Longest wait</h3>
+      {found.length === 0 ? (
+        <p>Nothing has waited more than a minute.</p>
+      ) : (
+        <ul>
+          {found.map(([name, age]) => (
+            <li key={name}>
+              {WAITING[name] ?? name}: {Math.floor(age / 60)} minutes
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 const up = (ok: boolean) => (ok ? "up" : "down");
 
 export function SystemHealth() {
@@ -163,6 +194,7 @@ export function SystemHealth() {
           <Counts title="Events from WhatsApp" counts={data.events} />
           <Counts title="Outgoing messages" counts={data.outbound} />
           <Counts title="Assistant answers" counts={data.runs} />
+          <Oldest seconds={data.oldest_seconds} />
         </>
       )}
     </section>
