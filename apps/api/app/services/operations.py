@@ -26,7 +26,7 @@ from app.models.tables import (
     WhatsAppAccount,
 )
 from app.schemas.operations import FailedJob, Health, TenantUsage, Usage
-from app.services import billing
+from app.services import billing, evaluation
 from app.workers.celery_app import celery_app, redis_database
 
 logger = logging.getLogger("app.operations")
@@ -80,7 +80,7 @@ def usage(db: Session, days: int) -> Usage:
             source: total
             for source, total in db.execute(
                 select(LlmUsage.key_source, func.sum(LlmUsage.input_tokens + LlmUsage.output_tokens))
-                .where(LlmUsage.tenant_id == mine, LlmUsage.created_at > since)
+                .where(LlmUsage.tenant_id == mine, LlmUsage.created_at > since, LlmUsage.eval_run_id.is_(None))
                 .group_by(LlmUsage.key_source)
             ).all()
         }
@@ -122,6 +122,14 @@ def usage(db: Session, days: int) -> Usage:
                 plan_used=billing.used_in(context, standing.window_start),
                 plan_limit=standing.limit,
                 received_minor_units=int(received or 0),
+                unanswered=_count(
+                    db,
+                    AgentRun,
+                    AgentRun.tenant_id == mine,
+                    AgentRun.knowledge == "not_found",
+                    AgentRun.created_at > since,
+                ),
+                eval_tokens=evaluation.tokens_spent(context, since),
             )
         )
     money = sum(t.received_minor_units for t in out)

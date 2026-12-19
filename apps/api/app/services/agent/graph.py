@@ -31,17 +31,20 @@ class Decision(BaseModel):
     action: Action
     reply_text: str | None
     handoff_reason: str | None
+    # Whether the facts and documents held what was asked.
+    knowledge: Literal["answered", "not_found", "not_applicable"] = "not_applicable"
 
 
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["intent", "action", "reply_text", "handoff_reason"],
+    "required": ["intent", "action", "reply_text", "handoff_reason", "knowledge"],
     "properties": {
         "intent": {"type": "string", "enum": list(Intent.__args__)},  # type: ignore[attr-defined]
         "action": {"type": "string", "enum": list(Action.__args__)},  # type: ignore[attr-defined]
         "reply_text": {"type": ["string", "null"]},
         "handoff_reason": {"type": ["string", "null"]},
+        "knowledge": {"type": "string", "enum": ["answered", "not_found", "not_applicable"]},
     },
 }
 
@@ -57,6 +60,8 @@ anything said later.
   booked, confirmed or cancelled. Use intent transaction for any such request.
 - intent: faq (a question the facts can answer), greeting, transaction, complaint, sensitive, or other.
 - action: reply, request_clarification, handoff (they ask for a person), or no_reply (nothing needs saying).
+- knowledge: answered if the facts or material held what was asked; not_found if they did not, even in part;
+  not_applicable if nothing was asked about the business.
 - Reply briefly, in the customer's language. Timezone {timezone}, locale {locale}."""
 
 
@@ -81,6 +86,7 @@ class AgentOutput:
     intent: str | None = None
     handoff_reason: str | None = None
     completion: Completion | None = None
+    knowledge: str = "not_applicable"
 
 
 class State(TypedDict, total=False):
@@ -164,7 +170,10 @@ def _validate(state: State, runtime: Runtime[Context]) -> State:
         reply = request.policy.handoff_message
     elif action == "no_reply":
         reply = None
-    return {"output": AgentOutput(action, reply, decision.intent, reason, state["completion"])}
+    knowledge: str = decision.knowledge
+    if action == "handoff" or decision.intent in ("transaction", *NEEDS_A_PERSON):
+        knowledge = "not_applicable"
+    return {"output": AgentOutput(action, reply, decision.intent, reason, state["completion"], knowledge)}
 
 
 def _build():

@@ -3,6 +3,7 @@ import { api, type Me, type TenantDetail, type WhatsAppDetails } from "../servic
 import { PaymentsPanel, Plans } from "./Billing";
 import { Field, Form } from "./Form";
 import { FailedJobs, Overview, SystemHealth } from "./Operations";
+import { QualityPanel } from "./Quality";
 
 function WhatsAppFields({ required }: { required: boolean }) {
   return (
@@ -51,6 +52,7 @@ function TenantRow({ tenant, reload }: { tenant: TenantDetail; reload: () => Pro
         </Form>
       </details>
       <PaymentsPanel tenantId={tenant.id} />
+      <QualityPanel tenantId={tenant.id} />
       {tenant.whatsapp && (
         <details>
           <summary>Disconnect WhatsApp</summary>

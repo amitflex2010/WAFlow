@@ -41,6 +41,9 @@ TABLES = ", ".join(
         "payments",
         "usage_periods",
         "counted_conversations",
+        "eval_cases",
+        "eval_runs",
+        "eval_results",
     ]
 )
 
@@ -253,6 +256,7 @@ class FakeLLM:
         self.embed_error = None
         self.decision = {"intent": "faq", "action": "reply", "reply_text": "We open at 10.", "handoff_reason": None}
         self.error = None  # (http status, error code) or an exception
+        self.verdict = {"verdict": "supported", "reason": "It is in the text."}  # what the grader answers
         self.during_call = None  # something to happen while the model is "thinking"
 
     def handle(self, request):
@@ -272,11 +276,13 @@ class FakeLLM:
         if self.error:
             status, code = self.error
             return httpx.Response(status, json={"error": {"code": code, "type": code, "message": "secret detail"}})
+        asked = self.requests[-1].get("response_format", {}).get("json_schema", {}).get("name")
+        answer = self.verdict if asked == "verdict" else self.decision
         return httpx.Response(
             200,
             json={
                 "model": "test-model-1",
-                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(self.decision)}}],
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answer)}}],
                 "usage": {"prompt_tokens": 100, "completion_tokens": 20},
             },
         )

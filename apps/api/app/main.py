@@ -1,7 +1,19 @@
 from fastapi import FastAPI
 
 from app.api import health
-from app.api.v1 import agents, auth, billing, conversations, documents, model_key, platform, tenant, webhooks, whatsapp
+from app.api.v1 import (
+    agents,
+    auth,
+    billing,
+    conversations,
+    documents,
+    model_key,
+    platform,
+    quality,
+    tenant,
+    webhooks,
+    whatsapp,
+)
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.middleware.origin import check_origin
@@ -21,6 +33,8 @@ app.include_router(auth.router)
 app.include_router(tenant.router)
 app.include_router(platform.router)
 app.include_router(billing.router)
+app.include_router(quality.knowledge)
+app.include_router(quality.evals)
 app.include_router(webhooks.router)
 app.include_router(whatsapp.router)
 app.include_router(conversations.router)

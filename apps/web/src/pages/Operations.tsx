@@ -68,6 +68,9 @@ function Business({ tenant }: { tenant: TenantUsage }) {
       </p>
       <p>{count(tenant.failures)} failures</p>
       <p>
+        {count(tenant.unanswered)} questions not answered, {count(tenant.eval_tokens)} tokens spent on test runs
+      </p>
+      <p>
         {tenant.plan
           ? `${tenant.plan}: ${count(tenant.plan_used)} of ${tenant.plan_limit === null ? "unlimited" : count(tenant.plan_limit)} AI conversations`
           : "No plan"}
