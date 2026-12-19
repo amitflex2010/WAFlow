@@ -3,7 +3,7 @@
 Generic multi-tenant, AI-powered WhatsApp automation platform.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 11. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
+**Status:** Sprint 12: hardened and ready to deploy; not deployed yet ([release checklist](docs/runbooks/release-checklist.md)). A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
 the team, uploads documents and switches on an assistant that answers WhatsApp customers from them
 ([setup](docs/runbooks/set-up-the-assistant.md)). Businesses are isolated from each other. There is no public sign-up.
 A WhatsApp number is connected as in [the runbook](docs/runbooks/connect-whatsapp.md). The assistant gives information
@@ -48,6 +48,12 @@ The `/admin` screen has tenants, an overview of each business's use, failed jobs
 [suspend a business](docs/runbooks/suspend-a-business.md) and disconnect its number. Businesses are put on plans and
 their [payments recorded](docs/runbooks/take-a-payment.md); there is no online checkout yet. Answer quality is
 [measured with test sets](docs/runbooks/check-answer-quality.md).
+
+## Operations
+
+[When something breaks](docs/runbooks/when-something-breaks.md), [back up and restore](docs/runbooks/back-up-and-restore.md),
+[customer data](docs/runbooks/customer-data.md) (retention, export, deletion) and
+[drills](docs/runbooks/run-the-drills.md) (load, outages, restore).
 
 ## WhatsApp settings
 

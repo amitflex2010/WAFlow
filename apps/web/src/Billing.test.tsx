@@ -139,9 +139,10 @@ async function payments(found: object, extra: Routes = {}) {
 
 test("the super admin records a payment in rupees", async () => {
   const { fetch, user } = await payments(billing({ status: "none", plan: null, limit: null, payments: [] }), {
-    "POST /platform/tenants/t1/payments": () => reply(201, {}),
+    "POST /platform/tenants/t1/payments": () => reply(201),
   });
 
+  expect(await screen.findByText("Model use: 4,321 tokens on the shared key, 0 on their own")).toBeTruthy();
   await user.selectOptions(await screen.findByLabelText("Plan"), "p1");
   await user.clear(screen.getByLabelText("Months"));
   await user.type(screen.getByLabelText("Months"), "3");

@@ -120,7 +120,7 @@ services:
       - ./apps/api:/srv
       - uploads:/data/uploads
     environment: *app-env
-    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "2", "--queues", "inbound,outbound,ai,documents,celery", "--loglevel", "info"]
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--schedule", "/tmp/celerybeat-schedule", "--concurrency", "${WORKER_CONCURRENCY:-4}", "--queues", "inbound,outbound,ai,documents,celery", "--loglevel", "info"]
     depends_on: *ready
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
