@@ -21,5 +21,6 @@ reaching another's customers, and a tenant may pay for the model with its own Op
 **Data:** document text is sent to OpenAI to be embedded, and excerpts again with each question.
 
 **Consequences:** A document can still mislead the model; the fence lowers the risk, it cannot remove it. Scanned
-PDFs are rejected (no OCR). Changing `EMBEDDING_MODEL` needs every document indexed again, and it must produce
-1536 numbers.
+PDFs are rejected (no OCR). Changing `EMBEDDING_MODEL` needs every document indexed again (delete and upload, or
+`POST /documents/{id}/reindex`), and it must produce 1536 numbers. The screen offers indexing again only for a failed
+document, because a ready one is left out of answers while it is read.

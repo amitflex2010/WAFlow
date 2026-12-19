@@ -79,7 +79,7 @@ export function Documents({ canManage }: { canManage: boolean }) {
             <span>{document.filename}</span> <span>{status(document)}</span>
             {canManage && (
               <>
-                {document.status !== "processing" && (
+                {document.status === "failed" && (
                   <button
                     type="button"
                     aria-label={`Index ${document.filename} again`}

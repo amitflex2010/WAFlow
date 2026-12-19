@@ -108,6 +108,15 @@ test("a failed document says why and can be indexed again or deleted", async () 
   expect(call(fetch, "POST", "/documents/d1/reindex")).toBeTruthy();
 });
 
+test("a ready document is not offered for indexing again, which would take it out of answers", async () => {
+  server({ "GET /documents": () => reply(200, [document_()]) });
+  render(<App />);
+  const documents = await section("Documents");
+
+  expect(await documents.findByText("Ready")).toBeTruthy();
+  expect(documents.queryByRole("button", { name: /again/ })).toBeNull();
+});
+
 test("the first save creates the assistant", async () => {
   let agents: object[] = [];
   const fetch = server({
