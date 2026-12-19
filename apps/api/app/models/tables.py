@@ -206,3 +206,66 @@ class MessageDeliveryEvent(Base):
     status: Mapped[str]
     provider_timestamp: Mapped[datetime | None]
     error_code: Mapped[str | None]
+
+
+class Agent(Base):
+    __tablename__ = "agents"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    name: Mapped[str]
+    status: Mapped[str] = mapped_column(default="draft")
+    default_model: Mapped[str | None]
+    temperature: Mapped[float | None]
+    active_version_id: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = set_by_database()
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class AgentPromptVersion(Base):
+    __tablename__ = "agent_prompt_versions"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    agent_id: Mapped[uuid.UUID]
+    version: Mapped[int]
+    system_prompt: Mapped[str]
+    policy_config: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = set_by_database()
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    agent_id: Mapped[uuid.UUID]
+    prompt_version_id: Mapped[uuid.UUID]
+    conversation_id: Mapped[uuid.UUID]
+    inbound_message_id: Mapped[uuid.UUID]
+    reply_message_id: Mapped[uuid.UUID | None]
+    status: Mapped[str] = mapped_column(default="pending")
+    action: Mapped[str | None]
+    intent: Mapped[str | None]
+    model: Mapped[str | None]
+    error_code: Mapped[str | None]
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None]
+    correlation_id: Mapped[str | None]
+    created_at: Mapped[datetime] = set_by_database()
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class LlmUsage(Base):
+    __tablename__ = "llm_usage"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    run_id: Mapped[uuid.UUID | None]
+    attempt: Mapped[int] = mapped_column(default=1)
+    agent_id: Mapped[uuid.UUID | None]
+    prompt_version_id: Mapped[uuid.UUID | None]
+    conversation_id: Mapped[uuid.UUID | None]
+    provider: Mapped[str]
+    model: Mapped[str]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    latency_ms: Mapped[int]
+    error_code: Mapped[str | None]

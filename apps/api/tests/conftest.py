@@ -12,6 +12,10 @@ from app.core.config import settings
 
 TABLES = ", ".join(
     [
+        "llm_usage",
+        "agent_runs",
+        "agent_prompt_versions",
+        "agents",
         "message_delivery_events",
         "messages",
         "conversations",
