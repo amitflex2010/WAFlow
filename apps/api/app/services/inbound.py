@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.core.context import TenantContext, tenant_session
 from app.core.correlation import set_correlation_id
-from app.models.tables import Message, WebhookEvent, WhatsAppAccount
+from app.models.tables import Conversation, Message, WebhookEvent, WhatsAppAccount
 from app.services import audit, contacts, delivery
 from app.services.agent import runtime
 from app.workers import queue, retry
@@ -106,6 +106,7 @@ def _message(context: TenantContext, event: WebhookEvent) -> uuid.UUID | None:
     context.db.flush()
     if conversation.last_message_at is None or at > conversation.last_message_at:
         conversation.last_message_at = at
+    conversation.unread_count = Conversation.unread_count + 1  # counted by the database
 
     word = body.strip().lower() if isinstance(body, str) else ""
     consent = "opted_out" if word in _OPT_OUT else "opted_in" if word in _OPT_IN else None

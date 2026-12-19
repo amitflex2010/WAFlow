@@ -44,6 +44,34 @@ export type AgentChanges = { system_prompt?: string; policy?: { business_facts: 
 export type TryResult = { action: string; reply_text: string | null; sources: string[] };
 export type KeyStatus = { own_key: boolean; last4: string | null; last_error: string | null };
 
+export type Staff = { id: string; name: string };
+export type Conversation = {
+  id: string;
+  status: string;
+  contact: { phone_e164: string | null; display_name: string | null };
+  assignee: Staff | null;
+  unread: number;
+  handoff_reason: string | null;
+  last_text: string | null;
+};
+export type ThreadMessage = {
+  id: string;
+  direction: "inbound" | "outbound";
+  source: string;
+  message_type: string;
+  text_body: string | null;
+  provider_status: string | null;
+  error_code: string | null;
+  created_at: string;
+  sent_by: string | null;
+};
+export type ConversationDetail = Conversation & {
+  messages: ThreadMessage[];
+  total_messages: number;
+  notes: { id: string; body: string; author: string | null; created_at: string }[];
+  reply_blocked: string | null;
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -144,6 +172,18 @@ export const api = {
   modelKey: () => request<KeyStatus>("GET", "/llm-key"),
   saveModelKey: (key: string) => request<KeyStatus>("PUT", "/llm-key", { key }),
   removeModelKey: () => request<void>("DELETE", "/llm-key"),
+  conversations: (filters: Record<string, string>) =>
+    request<Conversation[]>("GET", `/conversations?${new URLSearchParams(filters)}`),
+  conversation: (id: string, limit: number) =>
+    request<ConversationDetail>("GET", `/conversations/${id}?limit=${limit}`),
+  staff: () => request<Staff[]>("GET", "/conversations/staff"),
+  reply: (id: string, text: string) => request<unknown>("POST", `/conversations/${id}/reply`, { text }),
+  assign: (id: string, user_id: string | null) => request<unknown>("POST", `/conversations/${id}/assign`, { user_id }),
+  takeOver: (id: string) => request<unknown>("POST", `/conversations/${id}/handoff`),
+  resumeAssistant: (id: string) => request<unknown>("POST", `/conversations/${id}/resume-ai`),
+  resolve: (id: string) => request<unknown>("POST", `/conversations/${id}/resolve`),
+  markRead: (id: string) => request<void>("POST", `/conversations/${id}/read`),
+  addNote: (id: string, body: string) => request<unknown>("POST", `/conversations/${id}/notes`, { body }),
   switchTenant: (tenant_id: string) => request<void>("PUT", "/auth/active-tenant", { tenant_id }),
   tenant: () => request<Tenant>("GET", "/tenant"),
   updateTenant: (changes: { name: string; timezone: string }) => request<Tenant>("PATCH", "/tenant", changes),

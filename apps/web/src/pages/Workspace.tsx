@@ -3,6 +3,7 @@ import { api, type Me, type Tenant } from "../services/api";
 import { Assistant } from "./Assistant";
 import { Documents } from "./Documents";
 import { Field, Form } from "./Form";
+import { Inbox } from "./Inbox";
 import { ModelKey } from "./ModelKey";
 import { Team } from "./Team";
 
@@ -12,6 +13,7 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
   const [saved, setSaved] = useState(false);
   const can = (permission: string) => me.permissions.includes(permission);
   const active = me.active_tenant_id;
+  const inbox = window.location.pathname === "/inbox" && can("conversations.read");
 
   useEffect(() => {
     setTenant(null);
@@ -31,6 +33,7 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
   return (
     <main>
       <header>
+        {can("conversations.read") && <a href={inbox ? "/" : "/inbox"}>{inbox ? "Setup" : "Inbox"}</a>}
         <span>{me.user.email}</span>
         {me.is_platform_admin && <a href="/admin">Super admin</a>}
         {me.memberships.length > 0 && (
@@ -53,7 +56,18 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
       </header>
       {problem && <p role="alert">{problem}</p>}
       {!active && <p>You are not working in any business yet.</p>}
-      {tenant && (
+      {tenant && inbox && (
+        <>
+          <h1>{tenant.name}</h1>
+          <Inbox
+            key={tenant.id}
+            userId={me.user.id}
+            canReply={can("whatsapp.send")}
+            canAssign={can("conversations.assign")}
+          />
+        </>
+      )}
+      {tenant && !inbox && (
         <>
           <h1>{tenant.name}</h1>
           {tenant.status === "suspended" && <p role="alert">This business is suspended. Changes are turned off.</p>}

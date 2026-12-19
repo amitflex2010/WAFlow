@@ -202,7 +202,8 @@ def _lock_conversation(context: TenantContext, run_id: uuid.UUID) -> tuple[Agent
     run = _pending(context, run_id, lock=True)
     if run is None:
         return None
-    context.db.refresh(conversation)
+    # Held until the write commits, so a person taking over cannot slip in between the checks and the write.
+    context.db.refresh(conversation, with_for_update={"key_share": True})
     context.db.refresh(contact)
     return run, conversation
 
@@ -238,6 +239,8 @@ def _finish(context: TenantContext, run: AgentRun, conversation: Conversation, o
     elif output.action == "handoff":
         conversation.status = "human_required"
     if conversation.status == "human_required":
+        conversation.handoff_reason = (output.handoff_reason or "handoff")[:60]
+        conversation.handoff_at = datetime.now(UTC)
         audit.by(context, "conversation.handoff", "conversation", conversation.id, reason=output.handoff_reason)
 
 
@@ -288,8 +291,10 @@ def _prepare(tenant_id: uuid.UUID, run_id: uuid.UUID) -> tuple[Job | None, uuid.
         )
         if code:
             _give_up(context, run, conversation, policy, code)
+            conversation_id = conversation.id
             context.db.commit()
-            return None, conversation.id
+            queue.publish("notify.handoff", conversation_id, tenant_id)
+            return None, conversation_id
         run.attempts += 1
         run.model = agent.default_model or settings.llm_model
         request = build_input(context, agent, version, _history(context, run, policy.history_messages), False)
@@ -332,7 +337,7 @@ def _record(
                 **job.where,
             )
             model_keys.note(context, job.key_source, call.code if isinstance(call, LLMError) else None)
-        send, wait = None, None
+        send, wait, waiting = None, None, None
         if locked:
             run, conversation = locked
             if reason := _obsolete(context, run):
@@ -350,8 +355,12 @@ def _record(
                 else:
                     _give_up(context, run, conversation, job.request.policy, code)
                     send = conversation.id
+            if conversation.status == "human_required" and run.status in ("succeeded", "failed"):
+                waiting = conversation.id
         context.db.commit()
-        return send, wait
+    if waiting:
+        queue.publish("notify.handoff", waiting, tenant_id)
+    return send, wait
 
 
 def run(tenant_id: uuid.UUID, run_id: uuid.UUID) -> None:

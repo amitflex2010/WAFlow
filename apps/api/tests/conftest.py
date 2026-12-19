@@ -15,6 +15,7 @@ from app.core.config import settings
 TABLES = ", ".join(
     [
         "llm_usage",
+        "conversation_notes",
         "document_chunks",
         "documents",
         "tenant_model_keys",
