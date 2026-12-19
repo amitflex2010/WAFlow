@@ -1028,8 +1028,16 @@ Platform
 - A rejected token or number is explained and can be corrected without creating a second tenant.
 - Passwords and tokens are never shown again.
 
-Platform-wide credentials (the model provider key, the Meta app secret and webhook verify token) stay in server
-configuration, not on any screen.
+The Meta app secret and webhook verify token are platform-wide and stay in server configuration.
+
+**Model provider key**
+- The platform's shared key, from server configuration, is the default for every tenant.
+- A tenant admin may enter their own key on the tenant screen. It then overrides the shared key for all of that
+  tenant's model and embedding calls. Removing it returns the tenant to the shared key.
+- The key is checked with the provider on save, stored encrypted, never shown again and never logged.
+- If a tenant's own key fails, the call fails: there is no silent switch to the shared key, so the platform does not
+  pay for a tenant who chose to. The tenant sees the problem.
+- Usage records say which key was used.
 
 **Setup (tenant admin)**
 - Admin sees a checklist of remaining setup steps.
@@ -1526,6 +1534,7 @@ Tasks:
 - Implement tenant-filtered retrieval with source document IDs, and feed it to the assistant.
 - Add document list, status, delete and re-index APIs.
 - Meter embedding tokens.
+- Optional per-tenant model provider key that overrides the shared one (§13.3).
 - Tenant screens: documents with their status; assistant instructions, try questions, switch on and off.
 
 Acceptance criteria:
@@ -1533,6 +1542,7 @@ Acceptance criteria:
 - The assistant answers from the tenant's documents and says when they do not contain the answer.
 - Tenant A cannot list, retrieve or be answered from Tenant B's documents.
 - Deleted documents are excluded from later answers.
+- A tenant with its own key uses it; others use the shared key; no tenant can use another's.
 
 Tests:
 - Supported, unsupported, oversized, malformed and empty files.
