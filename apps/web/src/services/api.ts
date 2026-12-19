@@ -72,6 +72,40 @@ export type ConversationDetail = Conversation & {
   reply_blocked: string | null;
 };
 
+export type TenantUsage = {
+  id: string;
+  name: string;
+  status: string;
+  whatsapp_status: string | null;
+  documents_ready: number;
+  documents_failed: number;
+  messages_in: number;
+  messages_out: number;
+  ai_replies: number;
+  handoffs: number;
+  chats_waiting: number;
+  tokens_shared: number;
+  tokens_own: number;
+  failures: number;
+};
+export type FailedJob = {
+  id: string;
+  tenant_id: string;
+  tenant_name: string;
+  kind: "webhook" | "message" | "assistant" | "document";
+  code: string;
+  at: string;
+};
+export type Health = {
+  database: boolean;
+  queue_broker: boolean;
+  workers: number;
+  queues: Record<string, number>;
+  events: Record<string, number>;
+  outbound: Record<string, number>;
+};
+export type WhatsAppAccount = { id: string; display_phone_number: string; connection_status: string };
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -184,6 +218,13 @@ export const api = {
   resolve: (id: string) => request<unknown>("POST", `/conversations/${id}/resolve`),
   markRead: (id: string) => request<void>("POST", `/conversations/${id}/read`),
   addNote: (id: string, body: string) => request<unknown>("POST", `/conversations/${id}/notes`, { body }),
+  platformUsage: (days: number) => request<{ tenants: TenantUsage[] }>("GET", `/platform/usage?days=${days}`),
+  failedJobs: () => request<FailedJob[]>("GET", "/platform/jobs/failed"),
+  platformHealth: () => request<Health>("GET", "/platform/health"),
+  setTenantStatus: (id: string, status: "active" | "suspended", reason: string) =>
+    request<unknown>("PATCH", `/platform/tenants/${id}/status`, { status, reason }),
+  disconnectWhatsApp: (id: string) => request<void>("DELETE", `/platform/tenants/${id}/whatsapp`),
+  whatsappAccounts: () => request<WhatsAppAccount[]>("GET", "/whatsapp/accounts"),
   switchTenant: (tenant_id: string) => request<void>("PUT", "/auth/active-tenant", { tenant_id }),
   tenant: () => request<Tenant>("GET", "/tenant"),
   updateTenant: (changes: { name: string; timezone: string }) => request<Tenant>("PATCH", "/tenant", changes),
