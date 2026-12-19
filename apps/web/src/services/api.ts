@@ -18,7 +18,7 @@ export class ApiError extends Error {
 }
 
 // A 401 from these is the answer itself, not an expired access token.
-const NO_REFRESH = ["/auth/login", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password"];
+const NO_REFRESH = ["/auth/login", "/auth/change-password", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password"];
 const RACE_WAIT_MS = 300;
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {

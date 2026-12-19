@@ -37,6 +37,11 @@ class ResetPasswordRequest(BaseModel):
     password: Password
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: Password
+
+
 class ActiveTenantRequest(BaseModel):
     tenant_id: uuid.UUID
 
@@ -60,6 +65,7 @@ class MeResponse(BaseModel):
     memberships: list[MembershipOut]
     permissions: list[str]
     is_platform_admin: bool
+    must_change_password: bool
 
 
 class AcceptInvitationRequest(BaseModel):

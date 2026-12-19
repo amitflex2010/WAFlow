@@ -11,11 +11,12 @@ from app.core.correlation import correlation_id
 from app.core.db import get_db, set_context
 from app.core.errors import ApiError
 from app.core.permissions import permissions_for
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.models.tables import AuthSession, Tenant, User
 from app.schemas.auth import (
     AcceptInvitationRequest,
     ActiveTenantRequest,
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
     MembershipOut,
@@ -117,6 +118,7 @@ def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
     if user is None:
         raise ApiError(400, "invalid_link", "This link is invalid or has expired. Ask for a new one.")
     user.password_hash = hash_password(body.password)
+    user.must_change_password = False
     sessions.revoke_all(db, user.id)
     tokens.expire_unused(db, tokens.PASSWORD_RESET, user.email)
     throttle.clear("login", user.email)
@@ -177,7 +179,35 @@ def me(session: AuthSession = Depends(current_session), db: Session = Depends(ge
         ],
         permissions=sorted(permissions_for(roles[active])) if active else [],
         is_platform_admin=accounts.is_platform_admin(db, user.id),
+        must_change_password=user.must_change_password,
     )
+
+
+@router.post("/change-password", status_code=204)
+def change_password(
+    body: ChangePasswordRequest,
+    response: Response,
+    session: AuthSession = Depends(current_session),
+    db: Session = Depends(get_db),
+):
+    user = db.get_one(User, session.user_id)
+    # The same counter as sign-in: a stolen session must not become a way to guess the password.
+    if throttle.blocked("login", user.email, LOGIN_FAILURES):
+        raise ApiError(429, "too_many_attempts", "Too many attempts. Try again in 15 minutes.")
+    if not verify_password(user.password_hash, body.current_password):
+        throttle.record_failure("login", user.email)
+        raise ApiError(401, "invalid_credentials", "Your current password is incorrect.")
+    if body.new_password == body.current_password:
+        raise ApiError(422, "password_unchanged", "Choose a different password.")
+    throttle.clear("login", user.email)
+    tenant_id = session.active_tenant_id
+    user.password_hash = hash_password(body.new_password)
+    user.must_change_password = False
+    sessions.revoke_all(db, user.id)
+    access, refresh = sessions.create(db, user.id, tenant_id)
+    audit.record(db, "auth.password_changed", actor_id=user.id, resource_type="user", resource_id=user.id)
+    db.commit()
+    set_cookies(response, access, refresh)
 
 
 @router.put("/active-tenant", status_code=204)
