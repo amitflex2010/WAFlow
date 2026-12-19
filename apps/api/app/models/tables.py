@@ -174,6 +174,9 @@ class Conversation(Base):
     channel: Mapped[str] = mapped_column(default="whatsapp")
     status: Mapped[str] = mapped_column(default="open")
     assigned_user_id: Mapped[uuid.UUID | None]
+    handoff_reason: Mapped[str | None]
+    handoff_at: Mapped[datetime | None]
+    unread_count: Mapped[int] = mapped_column(default=0)
     last_message_at: Mapped[datetime | None]
     updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
 
@@ -313,4 +316,14 @@ class DocumentChunk(Base):
     chunk_index: Mapped[int]
     content: Mapped[str]
     embedding: Mapped[list[float]] = mapped_column(Vector(1536))
+    created_at: Mapped[datetime] = set_by_database()
+
+
+class ConversationNote(Base):
+    __tablename__ = "conversation_notes"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    conversation_id: Mapped[uuid.UUID]
+    author_id: Mapped[uuid.UUID | None]
+    body: Mapped[str]
     created_at: Mapped[datetime] = set_by_database()

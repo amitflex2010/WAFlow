@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import text
 
 from app.core.db import SessionLocal
-from app.services import inbound, ingestion, outbound
+from app.services import inbound, ingestion, notifications, outbound
 from app.services.agent import runtime
 from app.workers import queue
 from app.workers.celery_app import celery_app
@@ -45,3 +45,8 @@ def agent_run(run_id: str, tenant_id: str) -> None:
 @celery_app.task(name="documents.ingest", soft_time_limit=240, time_limit=300)
 def ingest(document_id: str, tenant_id: str) -> None:
     ingestion.ingest(uuid.UUID(tenant_id), uuid.UUID(document_id))
+
+
+@celery_app.task(name="notify.handoff")
+def notify_handoff(conversation_id: str, tenant_id: str) -> None:
+    notifications.handoff(uuid.UUID(tenant_id), uuid.UUID(conversation_id))
