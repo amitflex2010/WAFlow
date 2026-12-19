@@ -13,6 +13,14 @@ class Completion:
     latency_ms: int
 
 
+@dataclass(frozen=True)
+class Embedded:
+    vectors: list[list[float]]
+    model: str
+    input_tokens: int
+    latency_ms: int
+
+
 class LLMError(Exception):
     """A code and token counts only: the provider's own text may quote the customer or the key."""
 

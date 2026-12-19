@@ -251,6 +251,7 @@ class AgentRun(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     next_attempt_at: Mapped[datetime | None]
     correlation_id: Mapped[str | None]
+    sources: Mapped[list] = mapped_column(JSONB, default=list)
     created_at: Mapped[datetime] = set_by_database()
     updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
 
@@ -270,3 +271,15 @@ class LlmUsage(Base):
     output_tokens: Mapped[int]
     latency_ms: Mapped[int]
     error_code: Mapped[str | None]
+    kind: Mapped[str] = mapped_column(default="chat")
+    document_id: Mapped[uuid.UUID | None]
+    key_source: Mapped[str] = mapped_column(default="shared")
+
+
+class TenantModelKey(Base):
+    __tablename__ = "tenant_model_keys"
+    tenant_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    secret_ref: Mapped[str]
+    last4: Mapped[str]
+    last_error: Mapped[str | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())

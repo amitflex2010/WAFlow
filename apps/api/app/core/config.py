@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     llm_model: str = ""
     llm_reasoning_effort: str = ""
+    # Its vectors must have 1536 numbers; changing it means indexing documents again.
+    embedding_model: str = "text-embedding-3-small"
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

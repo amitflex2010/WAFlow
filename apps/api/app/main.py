@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.api import health
-from app.api.v1 import agents, auth, conversations, platform, tenant, webhooks, whatsapp
+from app.api.v1 import agents, auth, conversations, model_key, platform, tenant, webhooks, whatsapp
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.middleware.origin import check_origin
@@ -22,3 +22,4 @@ app.include_router(webhooks.router)
 app.include_router(whatsapp.router)
 app.include_router(conversations.router)
 app.include_router(agents.router)
+app.include_router(model_key.router)

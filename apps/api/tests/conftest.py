@@ -1,5 +1,7 @@
 import json
+import re
 import uuid
+import zlib
 
 import httpx
 import pytest
@@ -13,6 +15,9 @@ from app.core.config import settings
 TABLES = ", ".join(
     [
         "llm_usage",
+        "document_chunks",
+        "documents",
+        "tenant_model_keys",
         "agent_runs",
         "agent_prompt_versions",
         "agents",
@@ -220,11 +225,22 @@ class FakeLLM:
 
     def __init__(self):
         self.requests: list[dict] = []
+        self.embedded: list[dict] = []  # embedding requests
+        self.keys: list[str] = []  # the key each call was made with
+        self.key_errors: dict[str, tuple[int, str]] = {}
+        self.embed_error = None
         self.decision = {"intent": "faq", "action": "reply", "reply_text": "We open at 10.", "handoff_reason": None}
         self.error = None  # (http status, error code) or an exception
         self.during_call = None  # something to happen while the model is "thinking"
 
     def handle(self, request):
+        key = request.headers["authorization"].removeprefix("Bearer ")
+        self.keys.append(key)
+        if key in self.key_errors:
+            status, code = self.key_errors[key]
+            return httpx.Response(status, json={"error": {"code": code, "type": code}})
+        if request.url.path.endswith("/embeddings"):
+            return self.embed(json.loads(request.content))
         self.requests.append(json.loads(request.content))
         if self.during_call:
             action, self.during_call = self.during_call, None
@@ -242,6 +258,24 @@ class FakeLLM:
                 "usage": {"prompt_tokens": 100, "completion_tokens": 20},
             },
         )
+
+    def embed(self, body):
+        self.embedded.append(body)
+        if self.embed_error:
+            status, code = self.embed_error
+            return httpx.Response(status, json={"error": {"code": code, "type": code}})
+        data = [{"index": i, "embedding": words(text, body["dimensions"])} for i, text in enumerate(body["input"])]
+        usage = {"prompt_tokens": 5 * len(data), "total_tokens": 5 * len(data)}
+        return httpx.Response(200, json={"model": body["model"], "data": data, "usage": usage})
+
+
+def words(text, size):
+    """A stand-in embedding: texts that share words point the same way."""
+    vector = [0.0] * size
+    for word in re.findall(r"[a-z0-9]+", text.lower()):
+        vector[zlib.crc32(word.encode()) % size] += 1.0
+    length = sum(v * v for v in vector) ** 0.5
+    return [v / length for v in vector] if length else [1.0] + [0.0] * (size - 1)
 
 
 @pytest.fixture(autouse=True)
