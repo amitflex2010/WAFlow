@@ -26,6 +26,8 @@ class TenantUsage(BaseModel):
     plan_used: int
     plan_limit: int | None
     received_minor_units: int
+    unanswered: int
+    eval_tokens: int
 
 
 class Usage(BaseModel):

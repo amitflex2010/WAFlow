@@ -174,6 +174,7 @@ def summary(context: TenantContext) -> Billing:
         for source, total in context.db.execute(
             select(LlmUsage.key_source, func.sum(LlmUsage.input_tokens + LlmUsage.output_tokens))
             .where(LlmUsage.tenant_id == context.tenant_id, LlmUsage.created_at >= now.window_start)
+            .where(LlmUsage.eval_run_id.is_(None))
             .group_by(LlmUsage.key_source)
         ).all()
     }

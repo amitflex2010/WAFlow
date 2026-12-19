@@ -232,7 +232,7 @@ def _reply(context: TenantContext, run: AgentRun, conversation: Conversation, bo
 
 
 def _finish(context: TenantContext, run: AgentRun, conversation: Conversation, output: AgentOutput) -> None:
-    run.action, run.intent = output.action, output.intent
+    run.action, run.intent, run.knowledge = output.action, output.intent, output.knowledge
     if output.reply_text:
         _reply(context, run, conversation, output.reply_text)
         conversation.status = "human_required" if output.action == "handoff" else "ai_active"

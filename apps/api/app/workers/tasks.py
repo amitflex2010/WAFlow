@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import text
 
 from app.core.db import SessionLocal
-from app.services import inbound, ingestion, notifications, outbound
+from app.services import evaluation, inbound, ingestion, notifications, outbound
 from app.services.agent import runtime
 from app.workers import queue
 from app.workers.celery_app import celery_app
@@ -55,3 +55,8 @@ def notify_handoff(conversation_id: str, tenant_id: str) -> None:
 @celery_app.task(name="notify.usage")
 def notify_usage(tenant_id: str) -> None:
     notifications.usage(uuid.UUID(tenant_id))
+
+
+@celery_app.task(name="eval.case")
+def eval_case(run_id: str, tenant_id: str) -> None:
+    evaluation.run_case(uuid.UUID(tenant_id), uuid.UUID(run_id))

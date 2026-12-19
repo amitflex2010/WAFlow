@@ -240,6 +240,8 @@ class AgentPromptVersion(Base):
 
 class AgentRun(Base):
     __tablename__ = "agent_runs"
+    knowledge: Mapped[str | None]
+    unanswered_dismissed_at: Mapped[datetime | None]
     id: Mapped[uuid.UUID] = primary_id()
     tenant_id: Mapped[uuid.UUID]
     agent_id: Mapped[uuid.UUID]
@@ -262,6 +264,7 @@ class AgentRun(Base):
 
 class LlmUsage(Base):
     __tablename__ = "llm_usage"
+    eval_run_id: Mapped[uuid.UUID | None]
     id: Mapped[uuid.UUID] = primary_id()
     tenant_id: Mapped[uuid.UUID]
     run_id: Mapped[uuid.UUID | None]
@@ -366,3 +369,51 @@ class Payment(Base):
     status: Mapped[str] = mapped_column(default="paid")
     paid_at: Mapped[datetime] = set_by_database()
     refunded_at: Mapped[datetime | None]
+
+
+class EvalCase(Base):
+    __tablename__ = "eval_cases"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    question: Mapped[str]
+    expected: Mapped[str]
+    expected_document: Mapped[str | None]
+    created_at: Mapped[datetime] = set_by_database()
+
+
+class EvalRun(Base):
+    __tablename__ = "eval_runs"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    agent_id: Mapped[uuid.UUID]
+    prompt_version_id: Mapped[uuid.UUID]
+    model: Mapped[str]
+    top_k: Mapped[int]
+    status: Mapped[str] = mapped_column(default="running")
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = set_by_database()
+    finished_at: Mapped[datetime | None]
+
+
+class EvalResult(Base):
+    __tablename__ = "eval_results"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    run_id: Mapped[uuid.UUID]
+    position: Mapped[int]
+    question: Mapped[str]
+    expected: Mapped[str]
+    expected_document: Mapped[str | None]
+    status: Mapped[str] = mapped_column(default="pending")
+    reply: Mapped[str | None]
+    action: Mapped[str | None]
+    intent: Mapped[str | None]
+    knowledge: Mapped[str | None]
+    excerpts: Mapped[list] = mapped_column(JSONB, default=list)
+    verdict: Mapped[str | None]
+    verdict_reason: Mapped[str | None]
+    override: Mapped[str | None]
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+    latency_ms: Mapped[int | None]
+    error_code: Mapped[str | None]
