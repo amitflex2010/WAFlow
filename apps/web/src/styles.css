@@ -109,3 +109,13 @@ p.actions {
   gap: 0.5rem;
   align-items: flex-end;
 }
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+nav button[aria-current="page"] {
+  font-weight: 700;
+}

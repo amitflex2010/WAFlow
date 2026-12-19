@@ -277,6 +277,7 @@ class LlmUsage(Base):
     error_code: Mapped[str | None]
     kind: Mapped[str] = mapped_column(default="chat")
     document_id: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = set_by_database()
     key_source: Mapped[str] = mapped_column(default="shared")
 
 

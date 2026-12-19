@@ -3,7 +3,7 @@
 Generic multi-tenant, AI-powered WhatsApp automation platform.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 8. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
+**Status:** Sprint 9. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
 the team, uploads documents and switches on an assistant that answers WhatsApp customers from them
 ([setup](docs/runbooks/set-up-the-assistant.md)). Businesses are isolated from each other. There is no public sign-up.
 A WhatsApp number is connected as in [the runbook](docs/runbooks/connect-whatsapp.md). The assistant gives information
@@ -41,6 +41,11 @@ See [add a tenant](docs/runbooks/add-a-tenant.md).
 ## Uploaded documents
 
 Kept in the `uploads` Docker volume. Back it up with the database; `docker compose down -v` deletes both.
+
+## Running the platform
+
+The `/admin` screen has tenants, an overview of each business's use, failed jobs and system health. It can
+[suspend a business](docs/runbooks/suspend-a-business.md) and disconnect its number.
 
 ## WhatsApp settings
 
