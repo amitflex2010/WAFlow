@@ -69,3 +69,9 @@ li.tenant h3,
 li.tenant p {
   margin: 0;
 }
+
+textarea {
+  padding: 0.5rem;
+  font: inherit;
+  resize: vertical;
+}

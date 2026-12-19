@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, type Me, type Tenant } from "../services/api";
+import { Assistant } from "./Assistant";
+import { Documents } from "./Documents";
 import { Field, Form } from "./Form";
+import { ModelKey } from "./ModelKey";
 import { Team } from "./Team";
 
 export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<void> }) {
@@ -73,6 +76,9 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
               {saved && <p role="status">Saved.</p>}
             </section>
           )}
+          {can("knowledge.read") && <Documents key={`d-${tenant.id}`} canManage={can("knowledge.manage")} />}
+          {can("agents.read") && <Assistant key={`a-${tenant.id}`} canManage={can("agents.manage")} />}
+          {can("agents.manage") && <ModelKey key={`k-${tenant.id}`} />}
           {can("members.read") && <Team key={tenant.id} canManage={can("members.manage")} />}
         </>
       )}
