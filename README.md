@@ -3,10 +3,12 @@
 Multi-tenant WhatsApp automation platform for SMEs, starting with salons.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 4. Businesses can register, sign in and manage their team, isolated from each other.
+**Status:** Sprint 5. Businesses can register, sign in and manage their team, isolated from each other.
 A WhatsApp number can be connected (see
 [the runbook](docs/runbooks/connect-whatsapp.md)), incoming messages are kept as
-conversations, and messages are sent through a queue with delivery statuses. No automatic replies yet.
+conversations, and messages are sent through a queue with delivery statuses. An assistant can answer
+from information you give it ([setup](docs/runbooks/set-up-the-assistant.md)). It gives information only: it does not
+book anything. Customer messages it answers are sent to OpenAI.
 
 ## Setup
 
