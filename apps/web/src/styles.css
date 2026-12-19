@@ -75,3 +75,37 @@ textarea {
   font: inherit;
   resize: vertical;
 }
+
+button.row {
+  width: 100%;
+  text-align: left;
+}
+
+button.row .preview {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+li.message {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+li.message.outbound {
+  align-items: flex-end;
+}
+
+li.message p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+p.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
