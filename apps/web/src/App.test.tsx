@@ -14,6 +14,7 @@ const me = (permissions: string[]) => ({
   memberships: [{ tenant_id: "t1", name: "Asha Salon", role: "owner", status: "active" }],
   permissions,
   is_platform_admin: false,
+  must_change_password: false,
 });
 
 function server(routes: Record<string, () => Response>) {

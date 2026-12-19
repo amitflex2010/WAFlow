@@ -5,10 +5,26 @@ export type Me = {
   memberships: Membership[];
   permissions: string[];
   is_platform_admin: boolean;
+  must_change_password: boolean;
 };
 export type Tenant = { id: string; name: string; industry: string; status: string; timezone: string };
 export type Member = { id: string; email: string; full_name: string; role: string; status: string };
 export type Invitation = { id: string; email: string; role: string; expires_at: string };
+export type WhatsAppDetails = { waba_id: string; phone_number_id: string; access_token: string };
+export type NewTenant = {
+  name: string;
+  timezone: string;
+  admin: { full_name: string; email: string; password: string };
+  whatsapp?: WhatsAppDetails;
+};
+export type TenantDetail = {
+  id: string;
+  name: string;
+  status: string;
+  admin: { full_name: string; email: string; must_change_password: boolean } | null;
+  whatsapp: { display_phone_number: string; connection_status: string } | null;
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -18,7 +34,13 @@ export class ApiError extends Error {
 }
 
 // A 401 from these is the answer itself, not an expired access token.
-const NO_REFRESH = ["/auth/login", "/auth/change-password", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password"];
+const NO_REFRESH = [
+  "/auth/login",
+  "/auth/change-password",
+  "/auth/refresh",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+];
 const RACE_WAIT_MS = 300;
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
@@ -76,6 +98,15 @@ export const api = {
     request<void>("POST", "/auth/reset-password", { token, password }),
   acceptInvitation: (input: { token: string; full_name?: string; password?: string }) =>
     request<void>("POST", "/auth/accept-invitation", input),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("POST", "/auth/change-password", { current_password, new_password }),
+  tenants: () => request<TenantDetail[]>("GET", "/platform/tenants"),
+  createTenant: (input: NewTenant) =>
+    request<TenantDetail & { whatsapp_error: string | null }>("POST", "/platform/tenants", input),
+  connectWhatsApp: (id: string, input: WhatsAppDetails) =>
+    request<TenantDetail>("PUT", `/platform/tenants/${id}/whatsapp`, input),
+  resetAdminPassword: (id: string, password: string) =>
+    request<void>("POST", `/platform/tenants/${id}/admin-password`, { password }),
   switchTenant: (tenant_id: string) => request<void>("PUT", "/auth/active-tenant", { tenant_id }),
   tenant: () => request<Tenant>("GET", "/tenant"),
   updateTenant: (changes: { name: string; timezone: string }) => request<Tenant>("PATCH", "/tenant", changes),

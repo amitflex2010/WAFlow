@@ -59,3 +59,13 @@ button {
 [role="alert"] {
   color: #a4161a;
 }
+
+li.tenant {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+li.tenant h3,
+li.tenant p {
+  margin: 0;
+}
