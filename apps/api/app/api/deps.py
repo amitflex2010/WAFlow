@@ -28,10 +28,16 @@ def current_session(
     return session
 
 
+def _refuse_temporary_password(db: Session, user_id: uuid.UUID) -> None:
+    if db.get_one(User, user_id).must_change_password:
+        raise ApiError(403, "password_change_required", "Choose your own password first.")
+
+
 def tenant_context(
     request: Request, session: AuthSession = Depends(current_session), db: Session = Depends(get_db)
 ) -> TenantContext:
     """The only source of tenant identity for dashboard requests. Membership is re-checked every time."""
+    _refuse_temporary_password(db, session.user_id)
     tenant_id = session.active_tenant_id
     role = status = None
     if tenant_id is not None:
@@ -75,4 +81,5 @@ def require_platform_admin(session: AuthSession = Depends(current_session), db: 
     """Platform routes need this, never a tenant role. Returns the administrator's user id."""
     if db.get(PlatformAdmin, session.user_id) is None:
         raise ApiError(403, "forbidden", "Platform administrators only.")
+    _refuse_temporary_password(db, session.user_id)
     return session.user_id

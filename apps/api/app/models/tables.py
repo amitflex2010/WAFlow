@@ -39,6 +39,7 @@ class User(Base):
     password_hash: Mapped[str]
     full_name: Mapped[str]
     status: Mapped[str] = mapped_column(default="active")
+    must_change_password: Mapped[bool] = mapped_column(default=False)
     updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
 
 

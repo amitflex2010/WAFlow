@@ -105,22 +105,22 @@ def outbox(monkeypatch):
 PASSWORD = "correct horse battery"
 
 
-def registration(email="asha@example.com", business="Asha Salon", **changes):
-    body = {"email": email, "password": PASSWORD, "full_name": "Asha", "business_name": business, "industry": "salon"}
-    return body | changes
+def add_tenant(email="asha@example.com", business="Asha Salon", password=PASSWORD):
+    """A business with its owner, as the super admin would make it."""
+    from app.core.db import SessionLocal
+    from app.services import accounts
+
+    with SessionLocal() as db:
+        user = accounts.create_user(db, email, password, "Asha")
+        tenant = accounts.create_tenant(db, user.id, business)
+        db.commit()
+        return {"user_id": str(user.id), "tenant_id": str(tenant.id)}
 
 
 @pytest.fixture
 def register(client):
-    """Register a business, then sign out so each test chooses who is signed in."""
-
-    def _register(email="asha@example.com", business="Asha Salon"):
-        response = client.post("/api/v1/auth/register", json=registration(email, business))
-        assert response.status_code == 201, response.text
-        client.cookies.clear()
-        return response.json()
-
-    return _register
+    """Make a business without signing in, so each test chooses who is signed in."""
+    return add_tenant
 
 
 @pytest.fixture

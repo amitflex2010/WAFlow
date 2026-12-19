@@ -1,6 +1,6 @@
 import uuid
 import zoneinfo
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, EmailStr, Field, StringConstraints
 
@@ -19,21 +19,8 @@ Email = Annotated[EmailStr, BeforeValidator(_normalise_email)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Password = Annotated[str, StringConstraints(min_length=10, max_length=128)]
 Timezone = Annotated[str, AfterValidator(_known_timezone)]
-Industry = Literal["salon", "healthcare", "gym", "real_estate", "education"]
-
-
-class RegisterRequest(BaseModel):
-    email: Email
-    password: Password
-    full_name: Name
-    business_name: Name
-    industry: Industry
-    timezone: Timezone = "Asia/Kolkata"
-
-
-class RegisterResponse(BaseModel):
-    user_id: uuid.UUID
-    tenant_id: uuid.UUID
+# A label only: nothing in the product behaves differently for it.
+Industry = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 
 class LoginRequest(BaseModel):
@@ -48,6 +35,11 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=200)
     password: Password
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: Password
 
 
 class ActiveTenantRequest(BaseModel):
@@ -73,6 +65,7 @@ class MeResponse(BaseModel):
     memberships: list[MembershipOut]
     permissions: list[str]
     is_platform_admin: bool
+    must_change_password: bool
 
 
 class AcceptInvitationRequest(BaseModel):

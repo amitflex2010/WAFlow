@@ -29,6 +29,7 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
     <main>
       <header>
         <span>{me.user.email}</span>
+        {me.is_platform_admin && <a href="/admin">Super admin</a>}
         {me.memberships.length > 0 && (
           <select
             aria-label="Business"

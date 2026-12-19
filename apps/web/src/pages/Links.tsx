@@ -46,7 +46,8 @@ export function AcceptInvitation({ token }: { token: string }) {
           }}
         >
           <p>
-            New here? Enter your name and choose a password. Already registered? Sign in first, then leave these empty.
+            New here? Enter your name and choose a password. Already have an account? Sign in first, then leave these
+            empty.
           </p>
           <Field label="Your name" name="full_name" autoComplete="name" required={false} />
           <Field

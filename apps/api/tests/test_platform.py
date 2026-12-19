@@ -1,5 +1,5 @@
 import pytest
-from conftest import PASSWORD, registration
+from conftest import PASSWORD
 from sqlalchemy import text
 
 from app import cli
@@ -62,8 +62,8 @@ def test_an_unknown_business_is_not_found(client, admin):
     assert client.get(f"{PLATFORM}/tenants/00000000-0000-0000-0000-000000000000").status_code == 404
 
 
-def test_the_command_grants_revokes_and_audits(client, owner_engine):
-    client.post("/api/v1/auth/register", json=registration("root@example.com"))
+def test_the_command_grants_revokes_and_audits(client, register, owner_engine):
+    register("root@example.com")
 
     cli.main(["grant-platform-admin", "ROOT@example.com "])
     cli.main(["revoke-platform-admin", "root@example.com"])
@@ -80,3 +80,25 @@ def test_the_command_grants_revokes_and_audits(client, owner_engine):
 def test_the_command_refuses_an_unknown_address(clean):
     with pytest.raises(SystemExit, match="No account"):
         cli.main(["grant-platform-admin", "nobody@example.com"])
+
+
+def test_the_command_makes_the_first_super_admin(client, monkeypatch, owner_engine):
+    monkeypatch.setattr("getpass.getpass", lambda prompt: PASSWORD)
+
+    cli.main(["create-super-admin", " Root@Example.com", "Root Person"])
+
+    body = {"email": "root@example.com", "password": PASSWORD}
+    assert client.post("/api/v1/auth/login", json=body).status_code == 204
+    me = client.get("/api/v1/auth/me").json()
+    assert (me["is_platform_admin"], me["memberships"]) == (True, [])
+    with pytest.raises(SystemExit, match="already"):
+        cli.main(["create-super-admin", "root@example.com", "Again"])
+    with owner_engine.connect() as connection:
+        assert connection.execute(text("select count(*) from platform_admins")).scalar() == 1
+
+
+def test_the_command_refuses_a_short_password(clean, monkeypatch):
+    monkeypatch.setattr("getpass.getpass", lambda prompt: "short")
+
+    with pytest.raises(SystemExit, match="10 to 128"):
+        cli.main(["create-super-admin", "root@example.com", "Root"])

@@ -1,9 +1,10 @@
 # WAFlow AI
 
-Multi-tenant WhatsApp automation platform for SMEs, starting with salons.
+Generic multi-tenant, AI-powered WhatsApp automation platform.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 5. Businesses can register, sign in and manage their team, isolated from each other.
+**Status:** Sprint 6. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in and manages
+the team, isolated from other businesses. There is no public sign-up.
 A WhatsApp number can be connected (see
 [the runbook](docs/runbooks/connect-whatsapp.md)), incoming messages are kept as
 conversations, and messages are sent through a queue with delivery statuses. An assistant can answer
@@ -33,16 +34,10 @@ docker compose up -d --build --wait
 Open the web address as `localhost`, not `127.0.0.1`: requests from other origins are refused.
 If you copied `.env` before Sprint 2, add the new lines from `.env.example`.
 
-## Platform administrator
+## Super admin
 
-Platform routes (`/api/v1/platform/...`) need an administrator, which only this command can create.
-Register the account first, then:
-
-```bash
-docker compose run --rm migrate python -m app.cli grant-platform-admin you@example.com
-```
-
-`revoke-platform-admin` removes it.
+Platform routes (`/api/v1/platform/...`) and the `/admin` screen need a super admin, which only a command can create.
+See [add a tenant](docs/runbooks/add-a-tenant.md).
 
 ## WhatsApp settings
 
