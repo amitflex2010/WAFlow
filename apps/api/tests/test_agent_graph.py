@@ -14,7 +14,6 @@ def ask(message="When do you open?", **changes):
     values: dict = dict(
         system_prompt=PROMPT,
         policy=PolicyConfig(business_facts="Open 10 to 8.", handoff_message="A person will help."),
-        industry="salon",
         timezone="Asia/Kolkata",
         locale="en-IN",
         history=[("user", "hello"), ("assistant", "Hi!"), ("user", message)],

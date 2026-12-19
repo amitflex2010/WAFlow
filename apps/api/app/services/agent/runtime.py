@@ -6,6 +6,7 @@ prepare (decide whether to answer and gather context), think (the graph), finish
 
 import logging
 import uuid
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, func, or_, select
@@ -25,7 +26,7 @@ from app.models.tables import (
     Message,
     Tenant,
 )
-from app.services import audit, contacts
+from app.services import audit, contacts, model_keys, retrieval
 from app.services.agent.config import PolicyConfig
 from app.services.agent.graph import AgentInput, AgentOutput, run_graph
 from app.workers import queue, retry
@@ -39,8 +40,8 @@ MAX_HISTORY_TEXT = 2000
 HELD_BY_A_PERSON = ("human_required", "human_active", "resolved", "closed")
 
 
-def configured(model: str | None = None) -> bool:
-    return bool(settings.openai_api_key and (model or settings.llm_model))
+def configured(context: TenantContext, model: str | None = None) -> bool:
+    return bool((model or settings.llm_model) and model_keys.available(context))
 
 
 def create_run(
@@ -59,7 +60,7 @@ def create_run(
     agent = context.db.scalar(select(Agent).where(Agent.tenant_id == context.tenant_id, Agent.status == "active"))
     if tenant is None or tenant.status != "active" or agent is None or agent.active_version_id is None:
         return None
-    if not configured(agent.default_model):
+    if not configured(context, agent.default_model):
         return None
     run = AgentRun(
         id=uuid.uuid4(),
@@ -161,7 +162,6 @@ def build_input(
     return AgentInput(
         system_prompt=version.system_prompt,
         policy=PolicyConfig(**version.policy_config),
-        industry=tenant.industry,
         timezone=tenant.timezone,
         locale=tenant.locale,
         history=history,
@@ -250,20 +250,31 @@ def _give_up(
     logger.warning("run %s failed (%s)", run.id, code)
 
 
-def _prepare(tenant_id: uuid.UUID, run_id: uuid.UUID) -> tuple[AgentInput | None, int, uuid.UUID | None]:
-    """(what to ask, this attempt's number, a conversation with a message to send)."""
+@dataclass(frozen=True)
+class Job:
+    """What a worker needs while no transaction is open."""
+
+    request: AgentInput
+    attempt: int
+    llm: OpenAIProvider
+    key_source: str
+    where: dict  # what the usage rows are for
+
+
+def _prepare(tenant_id: uuid.UUID, run_id: uuid.UUID) -> tuple[Job | None, uuid.UUID | None]:
+    """(what to do, a conversation with a message to send)."""
     with tenant_session(tenant_id, "worker") as context:
         locked = _lock_conversation(context, run_id)
         if locked is None:
-            return None, 0, None
+            return None, None
         run, conversation = locked
         if run.next_attempt_at and run.next_attempt_at > datetime.now(UTC):
-            return None, 0, None
+            return None, None
         set_correlation_id(run.correlation_id or "")
         if reason := _obsolete(context, run):
             run.status = reason
             context.db.commit()
-            return None, 0, None
+            return None, None
         agent = context.db.get(Agent, run.agent_id)
         version = context.db.get(AgentPromptVersion, run.prompt_version_id)
         assert agent and version
@@ -278,16 +289,33 @@ def _prepare(tenant_id: uuid.UUID, run_id: uuid.UUID) -> tuple[AgentInput | None
         if code:
             _give_up(context, run, conversation, policy, code)
             context.db.commit()
-            return None, 0, conversation.id
+            return None, conversation.id
         run.attempts += 1
         run.model = agent.default_model or settings.llm_model
         request = build_input(context, agent, version, _history(context, run, policy.history_messages), False)
+        llm, key_source = model_keys.provider(context)
+        where = {
+            "run_id": run.id,
+            "attempt": run.attempts,
+            "agent_id": run.agent_id,
+            "prompt_version_id": run.prompt_version_id,
+            "conversation_id": run.conversation_id,
+        }
         context.db.commit()
-        return request, run.attempts, None
+        return Job(request, run.attempts, llm, key_source, where), None
+
+
+def question(history: list[tuple[str, str]]) -> str:
+    """What to search for: the last two things the customer said, so a follow-up keeps its subject."""
+    return "\n".join([text for role, text in history if role == "user"][-2:])
 
 
 def _record(
-    tenant_id: uuid.UUID, run_id: uuid.UUID, request: AgentInput, attempt: int, result: AgentOutput | Exception
+    tenant_id: uuid.UUID,
+    run_id: uuid.UUID,
+    job: Job,
+    result: AgentOutput | Exception,
+    sources: list[str],
 ) -> tuple[uuid.UUID | None, float | None]:
     """Write what happened, if it still matters. Returns (conversation to send, seconds until retry)."""
     with tenant_session(tenant_id, "worker") as context:
@@ -295,24 +323,22 @@ def _record(
         row = locked[0] if locked else context.db.get(AgentRun, run_id)
         assert row
         call = result.completion if isinstance(result, AgentOutput) else result
-        if isinstance(call, LLMError) or (call is not None and not isinstance(call, Exception)):
+        if call is not None and not (isinstance(call, LLMError) and call.metered):
             usage(
                 context,
-                request,
+                job.request,
                 call,
-                run_id=row.id,
-                attempt=attempt,
-                agent_id=row.agent_id,
-                prompt_version_id=row.prompt_version_id,
-                conversation_id=row.conversation_id,
+                key_source=job.key_source,
+                **job.where,
             )
+            model_keys.note(context, job.key_source, call.code if isinstance(call, LLMError) else None)
         send, wait = None, None
         if locked:
             run, conversation = locked
             if reason := _obsolete(context, run):
                 run.status = reason
             elif isinstance(result, AgentOutput):
-                run.status, run.error_code = "succeeded", None
+                run.status, run.error_code, run.sources = "succeeded", None, sources
                 _finish(context, run, conversation, result)
                 send = conversation.id if run.reply_message_id else None
             else:
@@ -322,7 +348,7 @@ def _record(
                     wait = retry.backoff(run.attempts)
                     run.error_code, run.next_attempt_at = code[:60], retry.after(wait)
                 else:
-                    _give_up(context, run, conversation, request.policy, code)
+                    _give_up(context, run, conversation, job.request.policy, code)
                     send = conversation.id
         context.db.commit()
         return send, wait
@@ -330,14 +356,19 @@ def _record(
 
 def run(tenant_id: uuid.UUID, run_id: uuid.UUID) -> None:
     """Answer one message once. A second run of the same job does nothing."""
-    request, attempt, send = _prepare(tenant_id, run_id)
-    if request is not None:
+    job, send = _prepare(tenant_id, run_id)
+    if job is not None:
         result: AgentOutput | Exception
+        sources: list[str] = []
         try:
-            result = run_graph(request, OpenAIProvider())
+            asked = question(job.request.history)
+            excerpts = retrieval.search(tenant_id, job.llm, job.key_source, asked, **job.where)
+            sources = list(dict.fromkeys(str(e.document_id) for e in excerpts))
+            request = replace(job.request, excerpts=tuple((e.filename, e.text) for e in excerpts))
+            result = run_graph(request, job.llm)
         except Exception as error:  # reported by type or code only
             result = error
-        send, wait = _record(tenant_id, run_id, request, attempt, result)
+        send, wait = _record(tenant_id, run_id, job, result, sources)
         if wait is not None:
             queue.publish("agent.run", run_id, tenant_id, countdown=wait)
     if send:

@@ -25,6 +25,25 @@ export type TenantDetail = {
   whatsapp: { display_phone_number: string; connection_status: string } | null;
 };
 
+export type KnowledgeDocument = {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  status: "processing" | "ready" | "failed";
+  error_message: string | null;
+  created_at: string;
+};
+export type Agent = {
+  id: string;
+  name: string;
+  status: string;
+  active_version: number | null;
+  latest: { version: number; system_prompt: string; policy: { business_facts: string } };
+};
+export type AgentChanges = { system_prompt?: string; policy?: { business_facts: string }; status?: "inactive" };
+export type TryResult = { action: string; reply_text: string | null; sources: string[] };
+export type KeyStatus = { own_key: boolean; last4: string | null; last_error: string | null };
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -44,11 +63,13 @@ const NO_REFRESH = [
 const RACE_WAIT_MS = 300;
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  // A form is sent as it is: the browser writes its content type, with the boundary.
+  const json = body !== undefined && !(body instanceof FormData);
   try {
     return await fetch(`/api/v1${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: json ? { "Content-Type": "application/json" } : undefined,
+      body: json ? JSON.stringify(body) : (body as FormData | undefined),
     });
   } catch {
     throw new ApiError(0, "Could not reach the server.");
@@ -107,6 +128,22 @@ export const api = {
     request<TenantDetail>("PUT", `/platform/tenants/${id}/whatsapp`, input),
   resetAdminPassword: (id: string, password: string) =>
     request<void>("POST", `/platform/tenants/${id}/admin-password`, { password }),
+  documents: () => request<KnowledgeDocument[]>("GET", "/documents"),
+  uploadDocument: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<KnowledgeDocument>("POST", "/documents", form);
+  },
+  deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
+  reindexDocument: (id: string) => request<KnowledgeDocument>("POST", `/documents/${id}/reindex`),
+  agents: () => request<Agent[]>("GET", "/agents"),
+  createAgent: (input: AgentChanges & { name: string }) => request<Agent>("POST", "/agents", input),
+  updateAgent: (id: string, changes: AgentChanges) => request<Agent>("PATCH", `/agents/${id}`, changes),
+  activateAgent: (id: string) => request<Agent>("POST", `/agents/${id}/activate`, {}),
+  tryAgent: (id: string, message: string) => request<TryResult>("POST", `/agents/${id}/test`, { message }),
+  modelKey: () => request<KeyStatus>("GET", "/llm-key"),
+  saveModelKey: (key: string) => request<KeyStatus>("PUT", "/llm-key", { key }),
+  removeModelKey: () => request<void>("DELETE", "/llm-key"),
   switchTenant: (tenant_id: string) => request<void>("PUT", "/auth/active-tenant", { tenant_id }),
   tenant: () => request<Tenant>("GET", "/tenant"),
   updateTenant: (changes: { name: string; timezone: string }) => request<Tenant>("PATCH", "/tenant", changes),

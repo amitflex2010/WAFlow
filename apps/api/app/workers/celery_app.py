@@ -24,7 +24,12 @@ celery_app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     beat_schedule={"sweep-unfinished-work": {"task": "system.sweep", "schedule": 30.0}},
-    task_routes={"inbound.*": {"queue": "inbound"}, "outbound.*": {"queue": "outbound"}, "agent.*": {"queue": "ai"}},
+    task_routes={
+        "inbound.*": {"queue": "inbound"},
+        "outbound.*": {"queue": "outbound"},
+        "agent.*": {"queue": "ai"},
+        "documents.*": {"queue": "documents"},
+    },
     # A request must not hang on a broker that is down.
     broker_connection_timeout=2,
     broker_transport_options={"visibility_timeout": 600, "socket_connect_timeout": 2, "socket_timeout": 10},

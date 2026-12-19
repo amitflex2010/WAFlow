@@ -62,5 +62,6 @@ class TestOut(BaseModel):
     intent: str | None
     handoff_reason: str | None
     version: int
+    sources: list[str]
     input_tokens: int
     output_tokens: int

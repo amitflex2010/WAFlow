@@ -3,13 +3,11 @@
 Generic multi-tenant, AI-powered WhatsApp automation platform.
 The product and sprint plan are in [the blueprint](WAFlow_AI_Implementation_Blueprint.md).
 
-**Status:** Sprint 6. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in and manages
-the team, isolated from other businesses. There is no public sign-up.
-A WhatsApp number can be connected (see
-[the runbook](docs/runbooks/connect-whatsapp.md)), incoming messages are kept as
-conversations, and messages are sent through a queue with delivery statuses. An assistant can answer
-from information you give it ([setup](docs/runbooks/set-up-the-assistant.md)). It gives information only: it does not
-book anything. Customer messages it answers are sent to OpenAI.
+**Status:** Sprint 7. A super admin [adds each business](docs/runbooks/add-a-tenant.md); its admin signs in, manages
+the team, uploads documents and switches on an assistant that answers WhatsApp customers from them
+([setup](docs/runbooks/set-up-the-assistant.md)). Businesses are isolated from each other. There is no public sign-up.
+A WhatsApp number is connected as in [the runbook](docs/runbooks/connect-whatsapp.md). The assistant gives information
+only: it does not book anything. Customer messages and document text are sent to OpenAI.
 
 ## Setup
 
@@ -38,6 +36,10 @@ If you copied `.env` before Sprint 2, add the new lines from `.env.example`.
 
 Platform routes (`/api/v1/platform/...`) and the `/admin` screen need a super admin, which only a command can create.
 See [add a tenant](docs/runbooks/add-a-tenant.md).
+
+## Uploaded documents
+
+Kept in the `uploads` Docker volume. Back it up with the database; `docker compose down -v` deletes both.
 
 ## WhatsApp settings
 

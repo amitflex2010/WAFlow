@@ -13,6 +13,14 @@ class Completion:
     latency_ms: int
 
 
+@dataclass(frozen=True)
+class Embedded:
+    vectors: list[list[float]]
+    model: str
+    input_tokens: int
+    latency_ms: int
+
+
 class LLMError(Exception):
     """A code and token counts only: the provider's own text may quote the customer or the key."""
 
@@ -25,6 +33,7 @@ class LLMError(Exception):
         latency_ms: int = 0,
     ):
         super().__init__(code)
+        self.metered = False  # a usage row was already written for it
         self.code, self.retryable = code, retryable
         self.input_tokens, self.output_tokens, self.latency_ms = input_tokens, output_tokens, latency_ms
 

@@ -1,16 +1,16 @@
 """Creating, versioning, activating and trying assistants."""
 
 import uuid
+from dataclasses import replace
 
 from sqlalchemy import select
 
 from app.core.context import TenantContext
 from app.core.errors import ApiError
 from app.integrations.llm.base import LLMError
-from app.integrations.llm.openai import OpenAIProvider
 from app.models.tables import Agent, AgentPromptVersion
 from app.schemas.agents import AgentIn, AgentOut, AgentPatch, TestOut, VersionOut
-from app.services import audit, throttle
+from app.services import audit, model_keys, retrieval, throttle
 from app.services.agent import runtime
 from app.services.agent.config import PolicyConfig
 from app.services.agent.graph import run_graph
@@ -127,7 +127,7 @@ def _version(context: TenantContext, agent_id: uuid.UUID, number: int | None) ->
 def activate(context: TenantContext, agent_id: uuid.UUID, number: int | None) -> AgentOut:
     agent = _get(context, agent_id, lock=True)
     version = _version(context, agent.id, number)
-    if not runtime.configured(agent.default_model):
+    if not runtime.configured(context, agent.default_model):
         raise ApiError(409, "llm_not_configured", "No AI model is set up on this server.")
     for other in context.db.scalars(
         select(Agent).where(Agent.tenant_id == context.tenant_id, Agent.status == "active", Agent.id != agent.id)
@@ -149,17 +149,23 @@ def try_out(context: TenantContext, agent_id: uuid.UUID, message: str, number: i
         raise ApiError(429, "too_many_tests", "Too many tries. Wait a few minutes.")
     throttle.record_failure("agent_test", who)  # it counts every call: each one costs money
     request = runtime.build_input(context, agent, version, [("user", message)], controlled=False)
-    where = {"agent_id": agent.id, "prompt_version_id": version.id}
+    llm, key_source = model_keys.provider(context)
+    where = {"agent_id": agent.id, "prompt_version_id": version.id, "key_source": key_source}
     context.db.commit()  # hold no transaction while the model thinks
 
     try:
-        result = run_graph(request, OpenAIProvider())
+        excerpts = retrieval.search(context.tenant_id, llm, key_source, message, agent_id=agent_id)
+        request = replace(request, excerpts=tuple((e.filename, e.text) for e in excerpts))
+        result = run_graph(request, llm)
     except LLMError as error:
-        runtime.usage(context, request, error, **where)
+        if not error.metered:
+            runtime.usage(context, request, error, **where)
+        model_keys.note(context, key_source, error.code)
         context.db.commit()
         raise ApiError(502, f"llm_{error.code}", "The AI model did not give an answer.") from None
     assert result.completion
     runtime.usage(context, request, result.completion, **where)
+    model_keys.note(context, key_source, None)
     context.db.commit()
     return TestOut(
         action=result.action,
@@ -167,6 +173,7 @@ def try_out(context: TenantContext, agent_id: uuid.UUID, message: str, number: i
         intent=result.intent,
         handoff_reason=result.handoff_reason,
         version=version.version,
+        sources=list(dict.fromkeys(e.filename for e in excerpts)),
         input_tokens=result.completion.input_tokens,
         output_tokens=result.completion.output_tokens,
     )
