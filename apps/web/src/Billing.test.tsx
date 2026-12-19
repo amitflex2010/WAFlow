@@ -223,6 +223,8 @@ test("the overview shows each plan and the money received", async () => {
             plan_used: 12,
             plan_limit: 500,
             received_minor_units: 599800,
+            unanswered: 0,
+            eval_tokens: 0,
           },
         ],
       }),

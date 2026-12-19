@@ -54,6 +54,8 @@ const usage = {
       plan_used: 0,
       plan_limit: null,
       received_minor_units: 0,
+      unanswered: 0,
+      eval_tokens: 0,
     },
   ],
 };

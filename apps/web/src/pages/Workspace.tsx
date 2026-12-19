@@ -8,6 +8,7 @@ import { Field, Form } from "./Form";
 import { Inbox } from "./Inbox";
 import { ModelKey } from "./ModelKey";
 import { Team } from "./Team";
+import { Unanswered } from "./Unanswered";
 
 export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<void> }) {
   const [tenant, setTenant] = useState<Tenant | null>(null);
@@ -95,6 +96,7 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
           {can("billing.read") && <PlanAndUsage key={`b-${tenant.id}`} />}
           {can("whatsapp.read") && <Connection key={`w-${tenant.id}`} />}
           {can("knowledge.read") && <Documents key={`d-${tenant.id}`} canManage={can("knowledge.manage")} />}
+          {can("knowledge.read") && <Unanswered key={`u-${tenant.id}`} canManage={can("knowledge.manage")} />}
           {can("agents.read") && <Assistant key={`a-${tenant.id}`} canManage={can("agents.manage")} />}
           {can("agents.manage") && <ModelKey key={`k-${tenant.id}`} />}
           {can("members.read") && <Team key={tenant.id} canManage={can("members.manage")} />}

@@ -91,6 +91,8 @@ export type TenantUsage = {
   plan_used: number;
   plan_limit: number | null;
   received_minor_units: number;
+  unanswered: number;
+  eval_tokens: number;
 };
 export type FailedJob = {
   id: string;
@@ -154,6 +156,45 @@ export type Billing = {
   whatsapp: { received: number; sent: number; templates: number };
   tokens: { shared: number; own: number };
   payments: Payment[];
+};
+
+export type UnansweredQuestion = { question: string; times: number; last_asked: string };
+export type NewEvalCase = { question: string; expected: string; expected_document: string | null };
+export type EvalCase = NewEvalCase & { id: string };
+export type EvalRun = { id: string; status: string; model: string; top_k: number; created_at: string };
+export type EvalResult = {
+  id: string;
+  question: string;
+  expected: string;
+  status: string;
+  reply: string | null;
+  excerpts: { filename: string; text: string }[];
+  verdict: string | null;
+  verdict_reason: string | null;
+  override: string | null;
+  error_code: string | null;
+  passed: boolean | null;
+};
+export type EvalRunDetail = EvalRun & {
+  summary: {
+    cases: number;
+    done: number;
+    failed: number;
+    passed: number;
+    claim_answers: number;
+    unsupported: number;
+    unsupported_rate: number | null;
+    dont_know: number;
+    handoff_precision: number | null;
+    handoff_recall: number | null;
+    decline_accuracy: number | null;
+    retrieval_cases: number;
+    retrieval_hits: number;
+    input_tokens: number;
+    output_tokens: number;
+    average_latency_ms: number | null;
+  };
+  results: EvalResult[];
 };
 
 export class ApiError extends Error {
@@ -286,6 +327,18 @@ export const api = {
   refundPayment: (id: string, paymentId: string) =>
     request<void>("POST", `/platform/tenants/${id}/payments/${paymentId}/refund`),
   cancelPlan: (id: string) => request<void>("POST", `/platform/tenants/${id}/subscription/cancel`),
+  unanswered: () => request<UnansweredQuestion[]>("GET", "/knowledge/unanswered"),
+  dismissQuestion: (question: string) => request<void>("POST", "/knowledge/unanswered/dismiss", { question }),
+  evalCases: (id: string) => request<EvalCase[]>("GET", `/platform/tenants/${id}/evals/cases`),
+  addEvalCase: (id: string, added: NewEvalCase) =>
+    request<EvalCase>("POST", `/platform/tenants/${id}/evals/cases`, added),
+  deleteEvalCase: (id: string, caseId: string) =>
+    request<void>("DELETE", `/platform/tenants/${id}/evals/cases/${caseId}`),
+  evalRuns: (id: string) => request<EvalRun[]>("GET", `/platform/tenants/${id}/evals/runs`),
+  startEval: (id: string) => request<EvalRun>("POST", `/platform/tenants/${id}/evals/runs`),
+  evalRun: (id: string, runId: string) => request<EvalRunDetail>("GET", `/platform/tenants/${id}/evals/runs/${runId}`),
+  overrule: (id: string, runId: string, resultId: string, verdict: string | null) =>
+    request<void>("PUT", `/platform/tenants/${id}/evals/runs/${runId}/results/${resultId}/verdict`, { verdict }),
   switchTenant: (tenant_id: string) => request<void>("PUT", "/auth/active-tenant", { tenant_id }),
   tenant: () => request<Tenant>("GET", "/tenant"),
   updateTenant: (changes: { name: string; timezone: string }) => request<Tenant>("PATCH", "/tenant", changes),
