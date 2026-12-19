@@ -1,6 +1,7 @@
 """Creating, versioning, activating and trying assistants."""
 
 import uuid
+from dataclasses import replace
 
 from sqlalchemy import select
 
@@ -9,7 +10,7 @@ from app.core.errors import ApiError
 from app.integrations.llm.base import LLMError
 from app.models.tables import Agent, AgentPromptVersion
 from app.schemas.agents import AgentIn, AgentOut, AgentPatch, TestOut, VersionOut
-from app.services import audit, model_keys, throttle
+from app.services import audit, model_keys, retrieval, throttle
 from app.services.agent import runtime
 from app.services.agent.config import PolicyConfig
 from app.services.agent.graph import run_graph
@@ -153,9 +154,12 @@ def try_out(context: TenantContext, agent_id: uuid.UUID, message: str, number: i
     context.db.commit()  # hold no transaction while the model thinks
 
     try:
+        excerpts = retrieval.search(context.tenant_id, llm, key_source, message, agent_id=agent_id)
+        request = replace(request, excerpts=tuple((e.filename, e.text) for e in excerpts))
         result = run_graph(request, llm)
     except LLMError as error:
-        runtime.usage(context, request, error, **where)
+        if not error.metered:
+            runtime.usage(context, request, error, **where)
         model_keys.note(context, key_source, error.code)
         context.db.commit()
         raise ApiError(502, f"llm_{error.code}", "The AI model did not give an answer.") from None
@@ -169,6 +173,7 @@ def try_out(context: TenantContext, agent_id: uuid.UUID, message: str, number: i
         intent=result.intent,
         handoff_reason=result.handoff_reason,
         version=version.version,
+        sources=list(dict.fromkeys(e.filename for e in excerpts)),
         input_tokens=result.completion.input_tokens,
         output_tokens=result.completion.output_tokens,
     )

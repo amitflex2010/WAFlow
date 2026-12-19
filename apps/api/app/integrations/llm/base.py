@@ -33,6 +33,7 @@ class LLMError(Exception):
         latency_ms: int = 0,
     ):
         super().__init__(code)
+        self.metered = False  # a usage row was already written for it
         self.code, self.retryable = code, retryable
         self.input_tokens, self.output_tokens, self.latency_ms = input_tokens, output_tokens, latency_ms
 

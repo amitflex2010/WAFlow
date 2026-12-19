@@ -87,6 +87,7 @@ def test_trying_an_agent_sends_nothing_and_is_metered(client, owner, llm, meta, 
         "intent": "faq",
         "handoff_reason": None,
         "version": 1,
+        "sources": [],
         "input_tokens": 100,
         "output_tokens": 20,
     }
