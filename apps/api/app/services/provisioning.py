@@ -95,12 +95,18 @@ def connect(db: Session, actor: uuid.UUID, tenant_id: uuid.UUID, number: WhatsAp
             raise ApiError(502, "whatsapp_unavailable", "Meta did not answer. Try again.") from None
         raise ApiError(422, "whatsapp_rejected", "Meta did not accept these WhatsApp IDs for this token.") from None
 
-    # Each commit ends the tenant context, so it is set again before every step.
+    disconnect(db, actor, tenant_id, keep=account_id)
+
+
+def disconnect(db: Session, actor: uuid.UUID, tenant_id: uuid.UUID, keep: uuid.UUID | None = None) -> None:
+    """Disconnect the tenant's numbers, all but `keep`. Commits."""
+    context = TenantContext(db, tenant_id, "user", actor, correlation_id())
     set_context(db, tenant_id=tenant_id)
-    old = [a.id for a in whatsapp.accounts(context) if a.id != account_id and a.connection_status != "disconnected"]
-    for other in old:
+    old = [a.id for a in whatsapp.accounts(context) if a.id != keep and a.connection_status != "disconnected"]
+    # Each commit ends the tenant context, so it is set again before every step.
+    for account_id in old:
         set_context(db, tenant_id=tenant_id)
-        whatsapp.disconnect(context, other)
+        whatsapp.disconnect(context, account_id)
 
 
 def reset_admin_password(db: Session, actor: uuid.UUID, tenant_id: uuid.UUID, password: str) -> None:

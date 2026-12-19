@@ -15,7 +15,7 @@ from app.core.correlation import correlation_id, set_correlation_id
 from app.core.db import engine
 from app.core.errors import ApiError
 from app.integrations.meta_whatsapp.client import MetaError
-from app.models.tables import AgentRun, Contact, Conversation, Message, WhatsAppAccount
+from app.models.tables import AgentRun, Contact, Conversation, Message, Tenant, WhatsAppAccount
 from app.services import audit, contacts, delivery, whatsapp
 from app.workers import queue, retry
 
@@ -96,6 +96,9 @@ def _fail(context: TenantContext, message: Message, code: str) -> None:
 
 def _blocker(context: TenantContext, message: Message, account: WhatsAppAccount | None) -> str | None:
     """Why this may not be sent, checked at the moment of sending."""
+    tenant = context.db.get(Tenant, context.tenant_id)
+    if tenant is None or tenant.status in ("suspended", "cancelled", "deleted"):
+        return "tenant_suspended"
     opted_out = context.db.scalar(
         select(Contact.consent_status)
         .join(Conversation, Conversation.contact_id == Contact.id)

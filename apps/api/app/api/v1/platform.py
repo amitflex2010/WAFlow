@@ -1,18 +1,19 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_platform_admin
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.models.tables import Tenant
+from app.schemas.operations import FailedJob, Health, Usage
 from app.schemas.platform import CreatedTenant, NewTenant, TemporaryPassword, TenantDetail, WhatsAppIn
 from app.schemas.tenant import TenantOut
-from app.services import audit, provisioning
+from app.services import audit, operations, provisioning
 
 router = APIRouter(prefix="/api/v1/platform", tags=["platform"])
 
@@ -93,7 +94,36 @@ def change_status(
 @router.get("/queue")
 def queue_status(admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)):
     """How much work is in each state, across all businesses. Counts only."""
-    counts: dict[str, dict[str, int]] = {"events": {}, "outbound": {}}
-    for row in db.execute(text("select name, status, total from queue_metrics()")):
-        counts[row.name][row.status] = row.total
-    return counts
+    return operations.queue_counts(db)
+
+
+@router.delete("/tenants/{tenant_id}/whatsapp", status_code=204)
+def disconnect_whatsapp(
+    tenant_id: uuid.UUID, admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)
+):
+    provisioning.tenant_or_404(db, tenant_id)
+    provisioning.disconnect(db, admin, tenant_id)
+
+
+@router.get("/usage", response_model=Usage)
+def usage(
+    days: int = Query(30, ge=1, le=365),
+    admin: uuid.UUID = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    return operations.usage(db, days)
+
+
+@router.get("/jobs/failed", response_model=list[FailedJob])
+def failed_jobs(
+    days: int = Query(30, ge=1, le=365),
+    limit: int = Query(100, ge=1, le=500),
+    admin: uuid.UUID = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    return operations.failed_jobs(db, days, limit)
+
+
+@router.get("/health", response_model=Health)
+def health(admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)):
+    return operations.health(db)
