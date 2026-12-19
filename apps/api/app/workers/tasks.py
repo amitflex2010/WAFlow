@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.core.db import SessionLocal
 from app.services import inbound, outbound
+from app.services.agent import runtime
 from app.workers import queue
 from app.workers.celery_app import celery_app
 
@@ -26,5 +27,10 @@ def sweep() -> None:
     with SessionLocal() as db:
         rows = db.execute(text("select kind, id, tenant_id from pending_work(interval '60 seconds')")).all()
     for row in rows:
-        name = "inbound.process_event" if row.kind == "event" else "outbound.deliver"
+        name = {"event": "inbound.process_event", "conversation": "outbound.deliver", "run": "agent.run"}[row.kind]
         queue.publish(name, row.id, row.tenant_id)
+
+
+@celery_app.task(name="agent.run")
+def agent_run(run_id: str, tenant_id: str) -> None:
+    runtime.run(uuid.UUID(tenant_id), uuid.UUID(run_id))

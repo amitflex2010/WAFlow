@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import httpx
@@ -11,6 +12,10 @@ from app.core.config import settings
 
 TABLES = ", ".join(
     [
+        "llm_usage",
+        "agent_runs",
+        "agent_prompt_versions",
+        "agents",
         "message_delivery_events",
         "messages",
         "conversations",
@@ -207,4 +212,43 @@ def jobs(monkeypatch):
 
     fake = Jobs()
     monkeypatch.setattr(queue, "publish", fake.publish)
+    return fake
+
+
+class FakeLLM:
+    """Stands in for OpenAI: records requests and answers with the queued decision or error."""
+
+    def __init__(self):
+        self.requests: list[dict] = []
+        self.decision = {"intent": "faq", "action": "reply", "reply_text": "We open at 10.", "handoff_reason": None}
+        self.error = None  # (http status, error code) or an exception
+        self.during_call = None  # something to happen while the model is "thinking"
+
+    def handle(self, request):
+        self.requests.append(json.loads(request.content))
+        if self.during_call:
+            action, self.during_call = self.during_call, None
+            action()
+        if isinstance(self.error, Exception):
+            raise self.error
+        if self.error:
+            status, code = self.error
+            return httpx.Response(status, json={"error": {"code": code, "type": code, "message": "secret detail"}})
+        return httpx.Response(
+            200,
+            json={
+                "model": "test-model-1",
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(self.decision)}}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 20},
+            },
+        )
+
+
+@pytest.fixture(autouse=True)
+def llm(monkeypatch):
+    """Autouse so that no test can reach a real model."""
+    from app.integrations.llm import openai
+
+    fake = FakeLLM()
+    monkeypatch.setattr(openai, "default_transport", httpx.MockTransport(fake.handle))
     return fake

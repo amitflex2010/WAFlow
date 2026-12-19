@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     meta_verify_token: str = ""
     meta_graph_api_version: str = "v27.0"
     meta_graph_api_base_url: str = "https://graph.facebook.com"
+    # Without a key and a model no assistant replies.
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = ""
+    llm_reasoning_effort: str = ""
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
