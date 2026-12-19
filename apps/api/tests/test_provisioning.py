@@ -170,3 +170,15 @@ def test_bad_input_is_refused_without_repeating_it(client, admin, change, owner_
     assert response.status_code == 422
     assert "shortpw" not in response.text and TOKEN not in response.text
     assert scalar(owner_engine, "select count(*) from tenants") == 1
+
+
+def test_the_trail_names_the_super_admin_as_the_creator(client, admin, owner_engine):
+    create(client)
+
+    root = scalar(owner_engine, "select id from users where email = 'root@example.com'")
+    actor = scalar(
+        owner_engine,
+        "select actor_id from audit_logs a join tenants t on t.id = a.tenant_id "
+        "where a.action = 'tenant.created' and t.name = 'Corner Shop'",
+    )
+    assert actor == root

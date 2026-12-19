@@ -62,7 +62,7 @@ def create(db: Session, actor: uuid.UUID, body: NewTenant) -> Tenant:
     except accounts.EmailTaken:
         raise ApiError(409, "email_taken", "An account with this email already exists.") from None
     user.must_change_password = True
-    tenant = accounts.create_tenant(db, user.id, body.name, timezone=body.timezone)
+    tenant = accounts.create_tenant(db, user.id, body.name, timezone=body.timezone, created_by=actor)
     audit.record(
         db,
         "platform.tenant_created",

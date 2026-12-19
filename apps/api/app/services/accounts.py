@@ -37,7 +37,12 @@ def _slug(name: str) -> str:
 
 
 def create_tenant(
-    db: Session, owner_id: uuid.UUID, name: str, industry: str = "general", timezone: str = "Asia/Kolkata"
+    db: Session,
+    owner_id: uuid.UUID,
+    name: str,
+    industry: str = "general",
+    timezone: str = "Asia/Kolkata",
+    created_by: uuid.UUID | None = None,
 ) -> Tenant:
     """A tenant owned by owner_id. The caller commits."""
     base = slug = _slug(name)
@@ -54,7 +59,12 @@ def create_tenant(
     set_context(db, tenant_id=tenant.id)
     db.add(TenantUser(tenant_id=tenant.id, user_id=owner_id, role="owner"))
     audit.record(
-        db, "tenant.created", tenant_id=tenant.id, actor_id=owner_id, resource_type="tenant", resource_id=tenant.id
+        db,
+        "tenant.created",
+        tenant_id=tenant.id,
+        actor_id=created_by or owner_id,
+        resource_type="tenant",
+        resource_id=tenant.id,
     )
     return tenant
 
