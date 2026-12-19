@@ -107,8 +107,9 @@ def test_each_business_uses_only_its_own_instructions(client, jobs, numbers, age
     receive(client, "m2", number="222")
     drain(jobs)
 
-    seen = sorted(str(r["messages"][0]) for r in llm.requests)
-    assert ["Asha" in s for s in seen] == [True, False] and ["Rival" in s for s in seen] == [False, True]
+    seen = [str(r["messages"][0]) for r in llm.requests]
+    assert len(seen) == 2
+    assert sorted(("Asha" in s, "Rival" in s) for s in seen) == [(False, True), (True, False)]
 
 
 def test_no_name_or_number_reaches_the_model(client, jobs, agent, llm):
@@ -195,13 +196,13 @@ def test_a_person_taking_over_during_the_call_wins(client, jobs, numbers, agent,
     assert status(agent) == "human_active" and run_rows(agent)[0][0] == "skipped"
 
 
-def test_a_booking_request_is_handed_over_and_never_confirmed(client, jobs, agent, llm):
-    llm.decision = llm.decision | {"intent": "salon_operation", "reply_text": "Your appointment is confirmed."}
+def test_a_booking_request_is_declined_and_the_assistant_stays_on(client, jobs, agent, llm):
+    llm.decision = llm.decision | {"intent": "transaction", "reply_text": "Your appointment is confirmed."}
     receive(client, "m1", "Book me tomorrow")
     drain(jobs)
 
-    assert [r[0] for r in replies(agent)] == [HANDOFF]
-    assert status(agent) == "human_required"
+    assert "information" in replies(agent)[0][0] and "confirmed" not in replies(agent)[0][0]
+    assert status(agent) == "ai_active"
 
 
 def test_a_transient_failure_is_retried_then_answered(client, jobs, agent, llm):

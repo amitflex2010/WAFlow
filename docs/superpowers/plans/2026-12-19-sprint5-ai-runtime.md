@@ -23,7 +23,7 @@
 
 - The graph only decides: check control, decide (one strict-JSON call returning intent, action, reply, reason), validate. Loading and writing happen outside it, so the test endpoint runs the same graph and sends nothing. (The blueprint draws load and persist as nodes.)
 - One call, not separate classify and answer calls: half the cost and latency.
-- There are no business tools until Sprint 7: booking, cancellation and other salon operations, complaints and sensitive matters get the configured handoff text, whatever the model wrote.
+- **The assistant only gives information** (user, 2026-12-19): no booking, now or later. A request to do something gets the configured `unsupported_message`, whatever the model wrote, and the assistant stays on. Complaints and sensitive matters get the handoff text.
 - Handoff and failure send the configured text and set the conversation to `human_required`.
 - No reply when: not text, `stop`/`start`, opted out, no phone number, older than 15 minutes, a person holds the conversation, or a newer message has arrived (`superseded`).
 - At most 20 AI replies per conversation per hour, then handoff.

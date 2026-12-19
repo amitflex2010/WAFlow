@@ -46,11 +46,11 @@ def test_customer_text_is_only_ever_in_user_messages(llm):
     assert attack not in messages[0]["content"] and messages[-1]["content"] == attack
 
 
-@pytest.mark.parametrize("intent", ["salon_operation", "complaint", "sensitive"])
+@pytest.mark.parametrize("intent", ["complaint", "sensitive"])
 def test_what_needs_a_person_gets_the_handoff_text_whatever_the_model_wrote(llm, intent):
     decide(llm, intent=intent, action="reply", reply_text="Done! Your appointment is confirmed for 5 pm.")
 
-    result = ask("Book me at 5")
+    result = ask("This was terrible")
 
     assert (result.action, result.reply_text, result.handoff_reason) == ("handoff", "A person will help.", intent)
 
@@ -109,7 +109,7 @@ def test_the_token_limit_and_history_come_from_the_configuration(llm):
     ask(policy=PolicyConfig(max_output_tokens=300))
 
     assert llm.requests[0]["max_completion_tokens"] == 300
-    assert "bookings" in json.dumps(llm.requests[0]["messages"][0])
+    assert "You cannot book" in json.dumps(llm.requests[0]["messages"][0])
 
 
 def test_the_step_limit_stops_a_runaway_graph(llm, monkeypatch):
@@ -127,3 +127,19 @@ def test_the_step_limit_stops_a_runaway_graph(llm, monkeypatch):
 def test_configuration_is_checked(values):
     with pytest.raises(ValueError):
         PolicyConfig(**values)
+
+
+@pytest.mark.parametrize("action", ["reply", "handoff", "no_reply"])
+def test_a_booking_request_is_told_this_line_only_gives_information(llm, action):
+    decide(llm, intent="transaction", action=action, reply_text="Done! Your appointment is confirmed for 5 pm.")
+
+    result = ask("Book me at 5", policy=PolicyConfig(unsupported_message="Information only here."))
+
+    assert (result.action, result.reply_text, result.handoff_reason) == ("reply", "Information only here.", None)
+
+
+def test_the_instructions_limit_the_assistant_to_the_facts(llm):
+    ask()
+
+    rules = llm.requests[0]["messages"][0]["content"]
+    assert "only give information" in rules and "do not have that information" in rules
