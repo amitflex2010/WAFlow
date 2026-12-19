@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type FailedJob, type Health, type TenantUsage } from "../services/api";
+import { rupees } from "./Billing";
 
 const KINDS: Record<FailedJob["kind"], string> = {
   webhook: "Receiving from WhatsApp",
@@ -66,6 +67,11 @@ function Business({ tenant }: { tenant: TenantUsage }) {
         {count(tenant.tokens_shared)} on the shared key, {count(tenant.tokens_own)} on their own
       </p>
       <p>{count(tenant.failures)} failures</p>
+      <p>
+        {tenant.plan
+          ? `${tenant.plan}: ${count(tenant.plan_used)} of ${tenant.plan_limit === null ? "unlimited" : count(tenant.plan_limit)} AI conversations`
+          : "No plan"}
+      </p>
     </li>
   );
 }
@@ -87,6 +93,7 @@ export function Overview() {
       </label>
       {status}
       <p>Model use is counted in tokens. Messages, the assistant and documents are listed per business.</p>
+      {data && <p>Received in this period: {rupees(data.received_minor_units)}</p>}
       {data?.tenants.length === 0 && <p>No businesses yet.</p>}
       <ul>
         {data?.tenants.map((tenant) => (

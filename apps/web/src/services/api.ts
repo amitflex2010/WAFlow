@@ -87,6 +87,10 @@ export type TenantUsage = {
   tokens_shared: number;
   tokens_own: number;
   failures: number;
+  plan: string | null;
+  plan_used: number;
+  plan_limit: number | null;
+  received_minor_units: number;
 };
 export type FailedJob = {
   id: string;
@@ -106,6 +110,51 @@ export type Health = {
   runs: Record<string, number>;
 };
 export type WhatsAppAccount = { id: string; display_phone_number: string; connection_status: string };
+
+export type Plan = {
+  id: string;
+  code: string;
+  name: string;
+  price_minor_units: number;
+  included_ai_conversations: number | null;
+  max_agents: number | null;
+  active: boolean;
+};
+export type PlanChange = {
+  name?: string;
+  price_minor_units?: number;
+  included_ai_conversations?: number | null;
+  max_agents?: number | null;
+  active?: boolean;
+};
+export type Payment = {
+  id: string;
+  receipt_number: number;
+  amount_minor_units: number;
+  months: number;
+  method: string;
+  reference: string;
+  status: string;
+  paid_at: string;
+};
+export type NewPayment = {
+  plan_id: string;
+  months: number;
+  amount_minor_units: number;
+  method: string;
+  reference: string;
+};
+export type Billing = {
+  status: "none" | "active" | "expired" | "cancelled";
+  plan: Plan | null;
+  period_end: string | null;
+  used: number;
+  limit: number | null;
+  warning: "none" | "near" | "reached";
+  whatsapp: { received: number; sent: number; templates: number };
+  tokens: { shared: number; own: number };
+  payments: Payment[];
+};
 
 export class ApiError extends Error {
   status: number;
@@ -219,13 +268,24 @@ export const api = {
   resolve: (id: string) => request<unknown>("POST", `/conversations/${id}/resolve`),
   markRead: (id: string) => request<void>("POST", `/conversations/${id}/read`),
   addNote: (id: string, body: string) => request<unknown>("POST", `/conversations/${id}/notes`, { body }),
-  platformUsage: (days: number) => request<{ tenants: TenantUsage[] }>("GET", `/platform/usage?days=${days}`),
+  platformUsage: (days: number) =>
+    request<{ tenants: TenantUsage[]; received_minor_units: number }>("GET", `/platform/usage?days=${days}`),
   failedJobs: () => request<FailedJob[]>("GET", "/platform/jobs/failed"),
   platformHealth: () => request<Health>("GET", "/platform/health"),
   setTenantStatus: (id: string, status: "active" | "suspended", reason: string) =>
     request<unknown>("PATCH", `/platform/tenants/${id}/status`, { status, reason }),
   disconnectWhatsApp: (id: string) => request<void>("DELETE", `/platform/tenants/${id}/whatsapp`),
   whatsappAccounts: () => request<WhatsAppAccount[]>("GET", "/whatsapp/accounts"),
+  billing: () => request<Billing>("GET", "/billing"),
+  plans: () => request<Plan[]>("GET", "/platform/plans"),
+  createPlan: (plan: PlanChange & { code: string }) => request<Plan>("POST", "/platform/plans", plan),
+  changePlan: (id: string, change: PlanChange) => request<Plan>("PATCH", `/platform/plans/${id}`, change),
+  tenantBilling: (id: string) => request<Billing>("GET", `/platform/tenants/${id}/billing`),
+  recordPayment: (id: string, payment: NewPayment) =>
+    request<Payment>("POST", `/platform/tenants/${id}/payments`, payment),
+  refundPayment: (id: string, paymentId: string) =>
+    request<void>("POST", `/platform/tenants/${id}/payments/${paymentId}/refund`),
+  cancelPlan: (id: string) => request<void>("POST", `/platform/tenants/${id}/subscription/cancel`),
   switchTenant: (tenant_id: string) => request<void>("PUT", "/auth/active-tenant", { tenant_id }),
   tenant: () => request<Tenant>("GET", "/tenant"),
   updateTenant: (changes: { name: string; timezone: string }) => request<Tenant>("PATCH", "/tenant", changes),

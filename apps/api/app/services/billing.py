@@ -169,15 +169,14 @@ def summary(context: TenantContext) -> Billing:
         )
         return context.db.scalar(query) or 0
 
-    tokens = dict(
-        context.db.execute(
+    tokens = {
+        source: total
+        for source, total in context.db.execute(
             select(LlmUsage.key_source, func.sum(LlmUsage.input_tokens + LlmUsage.output_tokens))
             .where(LlmUsage.tenant_id == context.tenant_id, LlmUsage.created_at >= now.window_start)
             .group_by(LlmUsage.key_source)
-        )
-        .tuples()
-        .all()
-    )
+        ).all()
+    }
     return Billing(
         status=now.status,
         plan=plan_out(now.plan) if now.plan else None,

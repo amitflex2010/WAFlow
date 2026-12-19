@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Me, type TenantDetail, type WhatsAppDetails } from "../services/api";
+import { PaymentsPanel, Plans } from "./Billing";
 import { Field, Form } from "./Form";
 import { FailedJobs, Overview, SystemHealth } from "./Operations";
 
@@ -49,6 +50,7 @@ function TenantRow({ tenant, reload }: { tenant: TenantDetail; reload: () => Pro
           <WhatsAppFields required />
         </Form>
       </details>
+      <PaymentsPanel tenantId={tenant.id} />
       {tenant.whatsapp && (
         <details>
           <summary>Disconnect WhatsApp</summary>
@@ -147,7 +149,7 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
       </header>
       <h1>Super admin</h1>
       <nav aria-label="Platform">
-        {["Tenants", "Overview", "Failed jobs", "Health"].map((name) => (
+        {["Tenants", "Plans", "Overview", "Failed jobs", "Health"].map((name) => (
           <button
             key={name}
             type="button"
@@ -158,6 +160,7 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
           </button>
         ))}
       </nav>
+      {view === "Plans" && <Plans />}
       {view === "Overview" && <Overview />}
       {view === "Failed jobs" && <FailedJobs />}
       {view === "Health" && <SystemHealth />}
