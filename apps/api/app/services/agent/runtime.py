@@ -26,7 +26,7 @@ from app.models.tables import (
     Message,
     Tenant,
 )
-from app.services import audit, contacts, model_keys, retrieval
+from app.services import audit, billing, contacts, model_keys, retrieval
 from app.services.agent.config import PolicyConfig
 from app.services.agent.graph import AgentInput, AgentOutput, run_graph
 from app.workers import queue, retry
@@ -253,6 +253,14 @@ def _give_up(
     logger.warning("run %s failed (%s)", run.id, code)
 
 
+def _hand_off_unpaid(
+    context: TenantContext, run: AgentRun, conversation: Conversation, policy: PolicyConfig, code: str
+) -> None:
+    """The plan does not cover this chat: a person takes it. Nothing failed, so it is not a failed job."""
+    run.status, run.error_code = "skipped", code
+    _finish(context, run, conversation, AgentOutput("handoff", policy.fallback_message, run.intent, code))
+
+
 @dataclass(frozen=True)
 class Job:
     """What a worker needs while no transaction is open."""
@@ -295,6 +303,13 @@ def _prepare(tenant_id: uuid.UUID, run_id: uuid.UUID) -> tuple[Job | None, uuid.
             context.db.commit()
             queue.publish("notify.handoff", conversation_id, tenant_id)
             return None, conversation_id
+        claimed, warn = billing.claim(context, conversation.id)
+        if claimed != "ok":
+            _hand_off_unpaid(context, run, conversation, policy, claimed)
+            conversation_id = conversation.id
+            context.db.commit()
+            queue.publish("notify.handoff", conversation_id, tenant_id)
+            return None, conversation_id
         run.attempts += 1
         run.model = agent.default_model or settings.llm_model
         request = build_input(context, agent, version, _history(context, run, policy.history_messages), False)
@@ -307,6 +322,8 @@ def _prepare(tenant_id: uuid.UUID, run_id: uuid.UUID) -> tuple[Job | None, uuid.
             "conversation_id": run.conversation_id,
         }
         context.db.commit()
+        if warn:
+            queue.publish("notify.usage", tenant_id)
         return Job(request, run.attempts, llm, key_source, where), None
 
 

@@ -11,6 +11,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.context import TenantContext
+from app.core.correlation import correlation_id
 from app.core.db import set_context
 from app.models.tables import (
     AgentRun,
@@ -18,11 +20,13 @@ from app.models.tables import (
     Document,
     LlmUsage,
     Message,
+    Payment,
     Tenant,
     WebhookEvent,
     WhatsAppAccount,
 )
 from app.schemas.operations import FailedJob, Health, TenantUsage, Usage
+from app.services import billing
 from app.workers.celery_app import celery_app, redis_database
 
 logger = logging.getLogger("app.operations")
@@ -80,6 +84,13 @@ def usage(db: Session, days: int) -> Usage:
                 .group_by(LlmUsage.key_source)
             ).all()
         }
+        context = TenantContext(db, mine, "system", None, correlation_id())
+        standing = billing.standing(context)
+        received = db.scalar(
+            select(func.coalesce(func.sum(Payment.amount_minor_units), 0)).where(
+                Payment.tenant_id == mine, Payment.status == "paid", Payment.paid_at > since
+            )
+        )
         out.append(
             TenantUsage(
                 id=mine,
@@ -107,9 +118,14 @@ def usage(db: Session, days: int) -> Usage:
                     _count(db, query.subquery())
                     for query in _failures(mine, since).values()  # type: ignore[arg-type]
                 ),
+                plan=standing.plan.name if standing.plan else None,
+                plan_used=billing.used_in(context, standing.window_start),
+                plan_limit=standing.limit,
+                received_minor_units=int(received or 0),
             )
         )
-    return Usage(days=days, tenants=out)
+    money = sum(t.received_minor_units for t in out)
+    return Usage(days=days, received_minor_units=money, tenants=out)
 
 
 def failed_jobs(db: Session, days: int, limit: int) -> list[FailedJob]:

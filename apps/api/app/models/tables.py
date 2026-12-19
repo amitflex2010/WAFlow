@@ -328,3 +328,41 @@ class ConversationNote(Base):
     author_id: Mapped[uuid.UUID | None]
     body: Mapped[str]
     created_at: Mapped[datetime] = set_by_database()
+
+
+class SubscriptionPlan(Base):
+    __tablename__ = "subscription_plans"
+    id: Mapped[uuid.UUID] = primary_id()
+    code: Mapped[str]
+    name: Mapped[str]
+    price_minor_units: Mapped[int]
+    currency: Mapped[str] = mapped_column(default="INR")
+    entitlements: Mapped[dict] = mapped_column(JSONB, default=dict)
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = set_by_database()
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+    tenant_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    plan_id: Mapped[uuid.UUID]
+    status: Mapped[str]
+    current_period_start: Mapped[datetime]
+    current_period_end: Mapped[datetime]
+    updated_at: Mapped[datetime] = mapped_column(server_default=FetchedValue(), onupdate=func.now())
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id: Mapped[uuid.UUID] = primary_id()
+    tenant_id: Mapped[uuid.UUID]
+    plan_id: Mapped[uuid.UUID]
+    receipt_number: Mapped[int] = mapped_column(server_default=FetchedValue())
+    amount_minor_units: Mapped[int]
+    currency: Mapped[str]
+    months: Mapped[int]
+    method: Mapped[str]
+    reference: Mapped[str]
+    status: Mapped[str] = mapped_column(default="paid")
+    paid_at: Mapped[datetime] = set_by_database()
+    refunded_at: Mapped[datetime | None]

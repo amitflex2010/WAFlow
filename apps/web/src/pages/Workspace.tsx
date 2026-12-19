@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Me, type Tenant } from "../services/api";
 import { Assistant } from "./Assistant";
+import { PlanAndUsage } from "./Billing";
 import { Connection } from "./Connection";
 import { Documents } from "./Documents";
 import { Field, Form } from "./Form";
@@ -91,6 +92,7 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
               {saved && <p role="status">Saved.</p>}
             </section>
           )}
+          {can("billing.read") && <PlanAndUsage key={`b-${tenant.id}`} />}
           {can("whatsapp.read") && <Connection key={`w-${tenant.id}`} />}
           {can("knowledge.read") && <Documents key={`d-${tenant.id}`} canManage={can("knowledge.manage")} />}
           {can("agents.read") && <Assistant key={`a-${tenant.id}`} canManage={can("agents.manage")} />}

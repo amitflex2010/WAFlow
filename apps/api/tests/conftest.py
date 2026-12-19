@@ -37,6 +37,10 @@ TABLES = ", ".join(
         "tenant_users",
         "users",
         "tenants",
+        "subscriptions",
+        "payments",
+        "usage_periods",
+        "counted_conversations",
     ]
 )
 
@@ -64,6 +68,17 @@ def owner_engine():
 def clean(migrated, owner_engine):
     with owner_engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {TABLES}"))
+        # Plans are seeded by the migration: tests may add or edit them, so put those back.
+        connection.execute(text("DELETE FROM subscription_plans WHERE code NOT IN ('starter', 'growth', 'business')"))
+        connection.execute(
+            text("UPDATE subscription_plans SET price_minor_units = 299900, active = true WHERE code = 'starter'")
+        )
+        connection.execute(
+            text(
+                "UPDATE subscription_plans SET entitlements = jsonb_build_object("
+                "'included_ai_conversations', 500, 'max_agents', 1) WHERE code = 'starter'"
+            )
+        )
     redis.Redis.from_url(settings.redis_url).flushdb()
 
 

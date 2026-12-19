@@ -7,13 +7,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_platform_admin
-from app.core.db import get_db
+from app.core.context import TenantContext
+from app.core.correlation import correlation_id
+from app.core.db import get_db, set_context
 from app.core.errors import ApiError
-from app.models.tables import Tenant
+from app.models.tables import SubscriptionPlan, Tenant
+from app.schemas.billing import Billing, NewPlan, PaymentIn, PaymentOut, PlanOut, PlanPatch
 from app.schemas.operations import FailedJob, Health, Usage
 from app.schemas.platform import CreatedTenant, NewTenant, TemporaryPassword, TenantDetail, WhatsAppIn
 from app.schemas.tenant import TenantOut
-from app.services import audit, operations, provisioning
+from app.services import audit, billing, operations, provisioning
 
 router = APIRouter(prefix="/api/v1/platform", tags=["platform"])
 
@@ -127,3 +130,92 @@ def failed_jobs(
 @router.get("/health", response_model=Health)
 def health(admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)):
     return operations.health(db)
+
+
+def _business(db: Session, admin: uuid.UUID, tenant_id: uuid.UUID) -> TenantContext:
+    """The super admin working inside one business."""
+    provisioning.tenant_or_404(db, tenant_id)
+    set_context(db, tenant_id=tenant_id)
+    return TenantContext(db, tenant_id, "user", admin, correlation_id())
+
+
+@router.get("/plans", response_model=list[PlanOut])
+def list_plans(admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)):
+    plans = db.scalars(select(SubscriptionPlan).order_by(SubscriptionPlan.price_minor_units, SubscriptionPlan.code))
+    return [billing.plan_out(plan) for plan in plans]
+
+
+@router.post("/plans", status_code=201, response_model=PlanOut)
+def create_plan(body: NewPlan, admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)):
+    if db.scalar(select(SubscriptionPlan.id).where(SubscriptionPlan.code == body.code)):
+        raise ApiError(409, "code_taken", "A plan with this code already exists.")
+    limits = body.model_dump(include={"included_ai_conversations", "max_agents"}, exclude_none=True)
+    plan = SubscriptionPlan(
+        id=uuid.uuid4(), code=body.code, name=body.name, price_minor_units=body.price_minor_units, entitlements=limits
+    )
+    db.add(plan)
+    audit.record(db, "platform.plan_created", actor_id=admin, resource_type="plan", resource_id=plan.id)
+    db.commit()
+    return billing.plan_out(plan)
+
+
+@router.patch("/plans/{plan_id}", response_model=PlanOut)
+def change_plan(
+    plan_id: uuid.UUID,
+    body: PlanPatch,
+    admin: uuid.UUID = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    plan = db.get(SubscriptionPlan, plan_id)
+    if plan is None:
+        raise ApiError(404, "not_found", "No such plan.")
+    sent = body.model_dump(exclude_unset=True)
+    for field in ("name", "price_minor_units", "active"):
+        if sent.get(field) is not None:
+            setattr(plan, field, sent[field])
+    entitlements = dict(plan.entitlements)
+    for limit in ("included_ai_conversations", "max_agents"):
+        if limit not in sent:
+            continue
+        if sent[limit] is None:  # sent as null: no limit
+            entitlements.pop(limit, None)
+        else:
+            entitlements[limit] = sent[limit]
+    plan.entitlements = entitlements
+    audit.record(db, "platform.plan_changed", actor_id=admin, resource_type="plan", resource_id=plan.id, detail=sent)
+    db.commit()
+    return billing.plan_out(plan)
+
+
+@router.get("/tenants/{tenant_id}/billing", response_model=Billing)
+def tenant_billing(
+    tenant_id: uuid.UUID, admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)
+):
+    return billing.summary(_business(db, admin, tenant_id))
+
+
+@router.post("/tenants/{tenant_id}/payments", status_code=201, response_model=PaymentOut)
+def record_payment(
+    tenant_id: uuid.UUID,
+    body: PaymentIn,
+    admin: uuid.UUID = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    return billing.record_payment(_business(db, admin, tenant_id), body)
+
+
+@router.post("/tenants/{tenant_id}/payments/{payment_id}/refund", status_code=204)
+def refund_payment(
+    tenant_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    admin: uuid.UUID = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    billing.refund(_business(db, admin, tenant_id), payment_id)
+
+
+@router.post("/tenants/{tenant_id}/subscription/cancel", status_code=204)
+def cancel_subscription(
+    tenant_id: uuid.UUID, admin: uuid.UUID = Depends(require_platform_admin), db: Session = Depends(get_db)
+):
+    billing.cancel(_business(db, admin, tenant_id))

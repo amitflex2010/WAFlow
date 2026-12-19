@@ -33,6 +33,7 @@ const shop = (changes: object = {}) => ({
 
 const usage = {
   days: 30,
+  received_minor_units: 0,
   tenants: [
     {
       id: "t1",
@@ -49,6 +50,10 @@ const usage = {
       tokens_shared: 4321,
       tokens_own: 0,
       failures: 3,
+      plan: null,
+      plan_used: 0,
+      plan_limit: null,
+      received_minor_units: 0,
     },
   ],
 };
@@ -84,7 +89,7 @@ beforeEach(() => window.history.pushState({}, "", "/admin"));
 test("the overview shows each business's numbers and can change the period", async () => {
   server({
     "GET /platform/usage?days=30": () => reply(200, usage),
-    "GET /platform/usage?days=7": () => reply(200, { days: 7, tenants: [] }),
+    "GET /platform/usage?days=7": () => reply(200, { days: 7, received_minor_units: 0, tenants: [] }),
   });
   const user = await view("Overview");
 

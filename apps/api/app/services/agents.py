@@ -10,7 +10,7 @@ from app.core.errors import ApiError
 from app.integrations.llm.base import LLMError
 from app.models.tables import Agent, AgentPromptVersion
 from app.schemas.agents import AgentIn, AgentOut, AgentPatch, TestOut, VersionOut
-from app.services import audit, model_keys, retrieval, throttle
+from app.services import audit, billing, model_keys, retrieval, throttle
 from app.services.agent import runtime
 from app.services.agent.config import PolicyConfig
 from app.services.agent.graph import run_graph
@@ -79,6 +79,7 @@ def _add_version(context: TenantContext, agent: Agent, number: int, prompt: str,
 
 
 def create(context: TenantContext, body: AgentIn) -> AgentOut:
+    billing.check_agent_room(context)
     agent = Agent(
         id=uuid.uuid4(),
         tenant_id=context.tenant_id,

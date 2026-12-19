@@ -18,6 +18,7 @@ const REASONS: Record<string, string> = {
   sensitive: "a sensitive question",
   staff: "taken by staff",
   reply_limit: "too many automatic replies in an hour",
+  plan_limit: "the plan's AI conversations are used up or the plan has ended",
 };
 const BLOCKED: Record<string, string> = {
   conversation_closed: "This conversation is finished.",

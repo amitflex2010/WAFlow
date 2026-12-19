@@ -22,10 +22,15 @@ class TenantUsage(BaseModel):
     tokens_shared: int
     tokens_own: int
     failures: int
+    plan: str | None
+    plan_used: int
+    plan_limit: int | None
+    received_minor_units: int
 
 
 class Usage(BaseModel):
     days: int
+    received_minor_units: int
     tenants: list[TenantUsage]
 
 
