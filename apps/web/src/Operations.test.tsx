@@ -150,11 +150,12 @@ test("health shows what is up, what is down and what is waiting", async () => {
   expect(await screen.findByText("Database: up")).toBeTruthy();
   expect(screen.getByText("Queue: down")).toBeTruthy();
   expect(screen.getByText("Workers: none answering")).toBeTruthy();
-  expect(screen.getByText("unresolved: 2")).toBeTruthy();
-  expect(screen.getByText("queued: 4")).toBeTruthy();
+  const figure = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+  expect(figure("Not matched to a business")).toBe("2");
+  expect(figure("Waiting to send")).toBe("4");
+  expect(figure("Succeeded")).toBe("6");
   expect(screen.getByText("Outgoing messages: 12 minutes")).toBeTruthy();
   expect(screen.queryByText(/Assistant answers: 0/)).toBeNull();
-  expect(screen.getByText("succeeded: 6")).toBeTruthy();
 });
 
 test("a view that cannot load says why", async () => {

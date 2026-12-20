@@ -36,3 +36,13 @@ Hind 400, 600, 700, served by the app (`@fontsource/hind`). Tabular numerals.
 ## Attention levels
 
 Decided in `services/attention.ts` from figures the API already returns. Change the rules there, with their tests.
+
+## Controls
+
+- Icons: `pages/Icon.tsx`, one stroke and weight, always beside words.
+- Sections of a business's screens are tabs in the top bar; parts stay mounted so typing and polling survive.
+- Disclosures look like accordion rows. A business's admin actions sit under one "Manage" row.
+- On/off is a switch (`role="switch"`). Uploads use a drop area that also opens the file chooser.
+- Dropdowns are native `select`, so keyboard and screen readers behave as usual. The open list is styled only
+  where the browser supports `appearance: base-select`.
+- Sign-in carries an original drawing (`pages/SignInArt.tsx`) and only claims the product already meets.

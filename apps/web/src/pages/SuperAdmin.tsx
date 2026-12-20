@@ -3,6 +3,7 @@ import { api, type Me, type TenantDetail, type TenantUsage, type WhatsAppDetails
 import { attention } from "../services/attention";
 import { PaymentsPanel, Plans } from "./Billing";
 import { Field, Form } from "./Form";
+import { Icon, type IconName } from "./Icon";
 import { FailedJobs, Overview, SystemHealth } from "./Operations";
 import { QualityPanel } from "./Quality";
 import { Mark, TopBar } from "./Shell";
@@ -66,90 +67,107 @@ function TenantRow({ tenant, usage, reload }: RowProps) {
           : "WhatsApp not connected"}
       </p>
       {message && <p role="status">{message}</p>}
-      <details>
-        <summary>{tenant.whatsapp ? "Replace WhatsApp details" : "Connect WhatsApp"}</summary>
-        <Form
-          submit="Save WhatsApp"
-          resetOnDone
-          action={async (values) => {
-            setMessage("");
-            await api.connectWhatsApp(tenant.id, details(values));
-            setMessage("WhatsApp connected.");
-            await reload();
-          }}
-        >
-          <WhatsAppFields required />
-        </Form>
-      </details>
-      <PaymentsPanel tenantId={tenant.id} />
-      <QualityPanel tenantId={tenant.id} />
-      {tenant.whatsapp && (
+      <details className="manage">
+        <summary>
+          <Icon name="gear" /> Manage
+        </summary>
         <details>
-          <summary>Disconnect WhatsApp</summary>
-          <p>Messages will stop and the stored token is deleted.</p>
-          <button
-            type="button"
-            className="danger"
-            onClick={async () => {
-              setMessage("");
-              try {
-                await api.disconnectWhatsApp(tenant.id);
-                setMessage("WhatsApp disconnected.");
-              } catch (error) {
-                setMessage((error as Error).message);
-              }
-              await reload();
-            }}
-          >
-            Yes, disconnect
-          </button>
-        </details>
-      )}
-      <details key={tenant.status}>
-        <summary>{tenant.status === "suspended" ? "Reactivate this business" : "Suspend this business"}</summary>
-        <p>
-          {tenant.status === "suspended"
-            ? "The assistant and the team can work again. Messages that failed meanwhile are not resent."
-            : "Nothing is sent and nothing can be changed. Incoming messages are still kept."}
-        </p>
-        <Form
-          submit={tenant.status === "suspended" ? "Reactivate" : "Suspend"}
-          resetOnDone
-          action={async (values) => {
-            setMessage("");
-            await api.setTenantStatus(tenant.id, tenant.status === "suspended" ? "active" : "suspended", values.reason);
-            await reload();
-          }}
-        >
-          <Field label="Reason" name="reason" maxLength={500} autoComplete="off" />
-        </Form>
-      </details>
-      {tenant.admin && (
-        <details>
-          <summary>Set a new temporary password</summary>
+          <summary>{tenant.whatsapp ? "Replace WhatsApp details" : "Connect WhatsApp"}</summary>
           <Form
-            submit="Set password"
+            submit="Save WhatsApp"
             resetOnDone
             action={async (values) => {
               setMessage("");
-              await api.resetAdminPassword(tenant.id, values.password);
-              setMessage("Temporary password set. They have been signed out.");
+              await api.connectWhatsApp(tenant.id, details(values));
+              setMessage("WhatsApp connected.");
               await reload();
             }}
           >
-            <Field
-              label="New temporary password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={10}
-            />
+            <WhatsAppFields required />
           </Form>
         </details>
-      )}
+        <PaymentsPanel tenantId={tenant.id} />
+        <QualityPanel tenantId={tenant.id} />
+        {tenant.whatsapp && (
+          <details>
+            <summary>Disconnect WhatsApp</summary>
+            <p>Messages will stop and the stored token is deleted.</p>
+            <button
+              type="button"
+              className="danger"
+              onClick={async () => {
+                setMessage("");
+                try {
+                  await api.disconnectWhatsApp(tenant.id);
+                  setMessage("WhatsApp disconnected.");
+                } catch (error) {
+                  setMessage((error as Error).message);
+                }
+                await reload();
+              }}
+            >
+              Yes, disconnect
+            </button>
+          </details>
+        )}
+        <details key={tenant.status}>
+          <summary>{tenant.status === "suspended" ? "Reactivate this business" : "Suspend this business"}</summary>
+          <p>
+            {tenant.status === "suspended"
+              ? "The assistant and the team can work again. Messages that failed meanwhile are not resent."
+              : "Nothing is sent and nothing can be changed. Incoming messages are still kept."}
+          </p>
+          <Form
+            submit={tenant.status === "suspended" ? "Reactivate" : "Suspend"}
+            resetOnDone
+            action={async (values) => {
+              setMessage("");
+              await api.setTenantStatus(
+                tenant.id,
+                tenant.status === "suspended" ? "active" : "suspended",
+                values.reason,
+              );
+              await reload();
+            }}
+          >
+            <Field label="Reason" name="reason" maxLength={500} autoComplete="off" />
+          </Form>
+        </details>
+        {tenant.admin && (
+          <details>
+            <summary>Set a new temporary password</summary>
+            <Form
+              submit="Set password"
+              resetOnDone
+              action={async (values) => {
+                setMessage("");
+                await api.resetAdminPassword(tenant.id, values.password);
+                setMessage("Temporary password set. They have been signed out.");
+                await reload();
+              }}
+            >
+              <Field
+                label="New temporary password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={10}
+              />
+            </Form>
+          </details>
+        )}
+      </details>
     </li>
   );
 }
+
+const VIEWS: [string, IconName][] = [
+  ["Tenants", "shop"],
+  ["Plans", "plan"],
+  ["Overview", "chart"],
+  ["Failed jobs", "warning"],
+  ["Health", "pulse"],
+];
 
 export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<void> }) {
   const [tenants, setTenants] = useState<TenantDetail[]>([]);
@@ -183,13 +201,14 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
       <TopBar
         nav={
           <nav aria-label="Platform">
-            {["Tenants", "Plans", "Overview", "Failed jobs", "Health"].map((name) => (
+            {VIEWS.map(([name, icon]) => (
               <button
                 key={name}
                 type="button"
                 aria-current={view === name ? "page" : undefined}
                 onClick={() => setView(name)}
               >
+                <Icon name={icon} />
                 {name}
               </button>
             ))}
@@ -199,6 +218,7 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
         <span>{me.user.email}</span>
         {me.memberships.length > 0 && <a href="/">My business</a>}
         <button type="button" onClick={() => api.logout().then(onChange)}>
+          <Icon name="signOut" />
           Sign out
         </button>
       </TopBar>
@@ -224,9 +244,12 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
             <section aria-label="Add a tenant">
               <h2>Add a tenant</h2>
               <details>
-                <summary>New business details</summary>
+                <summary>
+                  <Icon name="plus" /> New business details
+                </summary>
                 <Form
                   submit="Create tenant"
+                  icon="plus"
                   resetOnDone
                   action={async (values) => {
                     setMessage("");

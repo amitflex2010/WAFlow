@@ -82,10 +82,24 @@ test("an owner can invite and sees the confirmation", async () => {
   render(<App />);
   const user = userEvent.setup();
 
-  await user.type(await screen.findByLabelText("Invite by email"), "ravi@example.com");
+  await user.click(await screen.findByRole("button", { name: "Team" }));
+  await user.type(screen.getByLabelText("Invite by email"), "ravi@example.com");
   await user.click(screen.getByRole("button", { name: "Send invitation" }));
 
   expect(await screen.findByText("Invitation sent to ravi@example.com.")).toBeTruthy();
+});
+
+test("the workspace is split into tabs, so only one part shows at a time", async () => {
+  server(workspace(["tenant.read", "tenant.update", "members.read"]));
+  render(<App />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByRole("button", { name: "Team" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+
+  expect(screen.getByRole("button", { name: "Save business" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Team" })).toBeNull();
 });
 
 test("a fault is shown as a fault, not as signed out", async () => {

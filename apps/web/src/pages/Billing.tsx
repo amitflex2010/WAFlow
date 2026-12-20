@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Billing, type Payment, type Plan } from "../services/api";
 import { Field, Form } from "./Form";
+import { Icon, type IconName } from "./Icon";
 
 export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`;
 const paise = (value: string) => Math.round(Number(value) * 100);
@@ -15,27 +16,47 @@ function warningFor(found: Billing): string {
   return "";
 }
 
+function Stat({ icon, label, value }: { icon: IconName; label: string; value: number }) {
+  return (
+    <div className="stat">
+      <Icon name={icon} />
+      <dt>{label}</dt>
+      <dd>{count(value)}</dd>
+    </div>
+  );
+}
+
 function Usage({ found, whose = "your own" }: { found: Billing; whose?: string }) {
   return (
     <>
-      <p>
-        {found.plan
-          ? `${found.plan.name}, ${rupees(found.plan.price_minor_units)} a month`
-          : "No plan yet, so there is no limit."}
-      </p>
-      {found.period_end && <p>Paid until {new Date(found.period_end).toLocaleDateString()}</p>}
-      <p>
-        {found.limit === null
-          ? `${count(found.used)} AI conversations used this month`
-          : `${count(found.used)} of ${count(found.limit)} AI conversations used this month`}
-      </p>
-      <p>
-        WhatsApp: {count(found.whatsapp.received)} received, {count(found.whatsapp.sent)} sent,{" "}
-        {count(found.whatsapp.templates)} {found.whatsapp.templates === 1 ? "template" : "templates"}
-      </p>
-      <p>
-        Model use: {count(found.tokens.shared)} tokens on the shared key, {count(found.tokens.own)} on {whose}
-      </p>
+      <div className="plan">
+        <p className="plan-name">
+          {found.plan
+            ? `${found.plan.name}, ${rupees(found.plan.price_minor_units)} a month`
+            : "No plan yet, so there is no limit."}
+        </p>
+        {found.period_end && <p className="pill">Paid until {new Date(found.period_end).toLocaleDateString()}</p>}
+        {found.limit !== null && (
+          <progress
+            aria-label="AI conversations used"
+            value={found.used}
+            max={found.limit}
+            data-warning={found.warning ?? undefined}
+          />
+        )}
+        <p>
+          {found.limit === null
+            ? `${count(found.used)} AI conversations used this month`
+            : `${count(found.used)} of ${count(found.limit)} AI conversations used this month`}
+        </p>
+      </div>
+      <dl className="stats">
+        <Stat icon="inbox" label="Messages received" value={found.whatsapp.received} />
+        <Stat icon="send" label="Messages sent" value={found.whatsapp.sent} />
+        <Stat icon="doc" label="Templates sent" value={found.whatsapp.templates} />
+        <Stat icon="bot" label="Tokens on the shared key" value={found.tokens.shared} />
+        <Stat icon="key" label={`Tokens on ${whose} key`} value={found.tokens.own} />
+      </dl>
     </>
   );
 }
@@ -63,13 +84,17 @@ export function PlanAndUsage() {
       {found && (
         <>
           <Usage found={found} />
-          <p>Meta charges for WhatsApp messages separately.</p>
-          {found.payments.length > 0 && <h3>Receipts</h3>}
-          <ul>
-            {found.payments.map((payment) => (
-              <li key={payment.id}>{receipt(payment)}</li>
-            ))}
-          </ul>
+          <p className="quiet">Meta charges for WhatsApp messages separately.</p>
+          {found.payments.length > 0 && (
+            <details>
+              <summary>Receipts ({found.payments.length})</summary>
+              <ul>
+                {found.payments.map((payment) => (
+                  <li key={payment.id}>{receipt(payment)}</li>
+                ))}
+              </ul>
+            </details>
+          )}
         </>
       )}
     </section>
@@ -275,13 +300,23 @@ export function Plans() {
       {problem && <p role="alert">{problem}</p>}
       {message && <p role="status">{message}</p>}
       {!plans && !problem && <p>Loading…</p>}
-      <ul>
+      <ul className="cards">
         {plans?.map((plan) => (
           <li className="tenant" key={plan.id}>
             <h3>{plan.name}</h3>
-            <p>
-              {rupees(plan.price_minor_units)} a month · {plan.included_ai_conversations ?? "unlimited"} AI
-              conversations · {plan.max_agents ?? "unlimited"} agent(s){!plan.active && " · not offered"}
+            <p className="price">
+              <strong>{rupees(plan.price_minor_units)}</strong> a month
+            </p>
+            <ul className="ticks">
+              <li>
+                <Icon name="check" /> {plan.included_ai_conversations ?? "Unlimited"} AI conversations a month
+              </li>
+              <li>
+                <Icon name="check" /> {plan.max_agents ?? "Unlimited"} {plan.max_agents === 1 ? "agent" : "agents"}
+              </li>
+            </ul>
+            <p className="pill" data-off={!plan.active || undefined}>
+              {plan.active ? "Offered" : "Not offered"}
             </p>
             <details>
               <summary>Change</summary>
@@ -301,7 +336,9 @@ export function Plans() {
         ))}
       </ul>
       <details>
-        <summary>Add a plan</summary>
+        <summary>
+          <Icon name="plus" /> Add a plan
+        </summary>
         <Form
           submit="Add plan"
           resetOnDone

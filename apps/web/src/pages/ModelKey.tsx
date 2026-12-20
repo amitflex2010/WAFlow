@@ -30,6 +30,7 @@ export function ModelKey() {
           {status.last_error && <p role="alert">{PROBLEMS[status.last_error] ?? status.last_error}</p>}
           <Form
             submit="Save key"
+            icon="key"
             resetOnDone
             action={async (values) => {
               setStatus(await api.saveModelKey(values.key));

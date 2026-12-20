@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type FailedJob, type Health, type TenantUsage } from "../services/api";
 import { rupees } from "./Billing";
+import { Icon, type IconName } from "./Icon";
 import { Mark } from "./Shell";
 
 const KINDS: Record<FailedJob["kind"], string> = {
@@ -38,6 +39,7 @@ function useLoaded<T>(fetcher: () => Promise<T>) {
       {problem && <p role="alert">{problem}</p>}
       {!data && !problem && <p>Loading…</p>}
       <button type="button" onClick={() => setRound((n) => n + 1)}>
+        <Icon name="retry" />
         Refresh
       </button>
     </>
@@ -135,21 +137,39 @@ export function FailedJobs() {
   );
 }
 
-function Counts({ title, counts }: { title: string; counts: Record<string, number> }) {
+const LABELS: Record<string, string> = {
+  inbound: "Incoming",
+  outbound: "Outgoing",
+  ai: "Assistant",
+  documents: "Documents",
+  celery: "Other",
+  processed: "Processed",
+  unresolved: "Not matched to a business",
+  accepted: "Accepted",
+  queued: "Waiting to send",
+  succeeded: "Succeeded",
+  failed: "Failed",
+};
+const label = (name: string) => LABELS[name] ?? (name.charAt(0).toUpperCase() + name.slice(1)).replaceAll("_", " ");
+
+function Counts({ title, icon, counts }: { title: string; icon: IconName; counts: Record<string, number> }) {
   const found = Object.entries(counts);
   return (
-    <div>
-      <h3>{title}</h3>
+    <div className="box">
+      <h3>
+        <Icon name={icon} /> {title}
+      </h3>
       {found.length === 0 ? (
         <p>None.</p>
       ) : (
-        <ul>
+        <dl className="rows">
           {found.map(([name, total]) => (
-            <li key={name}>
-              {name}: {total}
-            </li>
+            <div key={name}>
+              <dt>{label(name)}</dt>
+              <dd>{count(total)}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       )}
     </div>
   );
@@ -164,8 +184,10 @@ const WAITING: Record<string, string> = {
 function Oldest({ seconds }: { seconds: Record<string, number> }) {
   const found = Object.entries(seconds).filter(([, age]) => age >= 60);
   return (
-    <div>
-      <h3>Longest wait</h3>
+    <div className="box">
+      <h3>
+        <Icon name="warning" /> Longest wait
+      </h3>
       {found.length === 0 ? (
         <p>Nothing has waited more than a minute.</p>
       ) : (
@@ -183,6 +205,15 @@ function Oldest({ seconds }: { seconds: Record<string, number> }) {
 
 const up = (ok: boolean) => (ok ? "up" : "down");
 
+function Signal({ icon, ok, text }: { icon: IconName; ok: boolean; text: string }) {
+  return (
+    <div className="signal" data-ok={ok}>
+      <Icon name={icon} />
+      <p>{text}</p>
+    </div>
+  );
+}
+
 export function SystemHealth() {
   const { data, status } = useLoaded<Health>(api.platformHealth);
   return (
@@ -191,14 +222,20 @@ export function SystemHealth() {
       {status}
       {data && (
         <>
-          <p>Database: {up(data.database)}</p>
-          <p>Queue: {up(data.queue_broker)}</p>
-          <p>Workers: {data.workers > 0 ? `${data.workers} answering` : "none answering"}</p>
+          <div className="signals">
+            <Signal icon="database" ok={data.database} text={`Database: ${up(data.database)}`} />
+            <Signal icon="queue" ok={data.queue_broker} text={`Queue: ${up(data.queue_broker)}`} />
+            <Signal
+              icon="gear"
+              ok={data.workers > 0}
+              text={`Workers: ${data.workers > 0 ? `${data.workers} answering` : "none answering"}`}
+            />
+          </div>
           <div className="tiles">
-            <Counts title="Jobs waiting" counts={data.queues} />
-            <Counts title="Events from WhatsApp" counts={data.events} />
-            <Counts title="Outgoing messages" counts={data.outbound} />
-            <Counts title="Assistant answers" counts={data.runs} />
+            <Counts title="Jobs waiting" icon="queue" counts={data.queues} />
+            <Counts title="Events from WhatsApp" icon="inbox" counts={data.events} />
+            <Counts title="Outgoing messages" icon="send" counts={data.outbound} />
+            <Counts title="Assistant answers" icon="bot" counts={data.runs} />
             <Oldest seconds={data.oldest_seconds} />
           </div>
         </>

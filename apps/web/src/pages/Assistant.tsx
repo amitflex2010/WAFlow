@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Agent, api, type TryResult } from "../services/api";
 import { Field, Form } from "./Form";
+import { Icon } from "./Icon";
 
 const DEFAULT_INSTRUCTIONS = "Answer politely and briefly, in the customer's language.";
 
@@ -39,25 +40,32 @@ export function Assistant({ canManage }: { canManage: boolean }) {
       {problem && <p role="alert">{problem}</p>}
       {agent !== undefined && (
         <>
-          <p>{on ? "Switched on" : "Switched off"}</p>
-          {canManage && agent && (
-            <p>
-              {(!on || unpublished) && (
-                <button type="button" onClick={() => run(() => api.activateAgent(agent.id))}>
-                  {unpublished ? "Publish changes" : "Switch on"}
-                </button>
-              )}
-              {on && (
-                <button type="button" onClick={() => run(() => api.updateAgent(agent.id, { status: "inactive" }))}>
-                  Switch off
-                </button>
-              )}
-            </p>
-          )}
+          <div className="power">
+            {canManage && agent && (
+              <button
+                type="button"
+                role="switch"
+                className="toggle"
+                aria-checked={on}
+                aria-label="Assistant answers customers"
+                onClick={() =>
+                  run(() => (on ? api.updateAgent(agent.id, { status: "inactive" }) : api.activateAgent(agent.id)))
+                }
+              />
+            )}
+            <strong>{on ? "Switched on" : "Switched off"}</strong>
+            {canManage && agent && unpublished && (
+              <button type="button" onClick={() => run(() => api.activateAgent(agent.id))}>
+                <Icon name="upload" />
+                Publish changes
+              </button>
+            )}
+          </div>
           {canManage ? (
             <Form
               key={agent?.id ?? "new"}
               submit="Save"
+              icon="check"
               action={async (values) => {
                 setSaved(false);
                 const changes = {
@@ -98,6 +106,7 @@ export function Assistant({ canManage }: { canManage: boolean }) {
             <>
               <Form
                 submit="Ask"
+                icon="chat"
                 action={async (values) => {
                   setAnswer(null);
                   setAnswer(await api.tryAgent(agent.id, values.message));
