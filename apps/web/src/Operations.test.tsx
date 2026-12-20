@@ -98,11 +98,22 @@ test("the overview shows each business's numbers and can change the period", asy
   const user = await view("Overview");
 
   const row = within((await screen.findByRole("heading", { name: "Corner Shop" })).closest("li") as HTMLElement);
-  expect(row.getByText("12 received, 11 sent, 9 by the assistant")).toBeTruthy();
-  expect(row.getByText("2 handed over, 1 waiting now")).toBeTruthy();
-  expect(row.getByText("2 ready, 1 failed")).toBeTruthy();
-  expect(row.getByText("4,321 on the shared key, 0 on their own")).toBeTruthy();
-  expect(row.getByText("3 failures")).toBeTruthy();
+  const figure = (label: string) => row.getByText(label).nextElementSibling?.textContent;
+  for (const [label, value] of [
+    ["Received", "12"],
+    ["Sent", "11"],
+    ["By the assistant", "9"],
+    ["Handed over", "2"],
+    ["Waiting now", "1"],
+    ["Documents ready", "2"],
+    ["Documents failed", "1"],
+    ["Tokens on the shared key", "4,321"],
+    ["Tokens on their own key", "0"],
+    ["Failures", "3"],
+  ])
+    expect(figure(label)).toBe(value);
+  expect(row.getByRole("img", { name: "Active" })).toBeTruthy();
+  expect(row.getByRole("img", { name: "WhatsApp connected" })).toBeTruthy();
   expect(row.getByText("Model cost about 1.23 USD on the shared key")).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Period"), "7");
 
@@ -123,8 +134,15 @@ test("failed jobs are listed, and an empty list says so", async () => {
   server({ "GET /platform/jobs/failed": () => reply(200, jobs) });
   const user = await view("Failed jobs");
 
-  expect(await screen.findByText("Sending a message")).toBeTruthy();
-  expect(screen.getByText("131026")).toBeTruthy();
+  const table = within(await screen.findByRole("table", { name: "Failed jobs" }));
+  expect(table.getAllByRole("columnheader").map((c) => c.textContent)).toEqual([
+    "Business",
+    "What failed",
+    "Error code",
+    "When",
+  ]);
+  expect(table.getByText("Sending a message")).toBeTruthy();
+  expect(table.getByText("131026")).toBeTruthy();
   jobs = [];
   await user.click(screen.getByRole("button", { name: "Refresh" }));
 
@@ -215,7 +233,7 @@ const owner = me({
 });
 
 test.each([
-  ["connected", "Connected"],
+  ["connected", "WhatsApp connected"],
   ["token_invalid", "Meta rejected the access token. Ask the platform operator to reconnect the number."],
 ])("a business sees its number is %s", async (connection_status, words) => {
   window.history.pushState({}, "", "/");
@@ -231,7 +249,9 @@ test.each([
 
   const section = within(await screen.findByRole("region", { name: "WhatsApp" }));
   expect(await section.findByText("+1 555 0100")).toBeTruthy();
-  expect(section.getByText(words)).toBeTruthy();
+  const shown =
+    connection_status === "connected" ? section.getByRole("img", { name: words }) : section.getByText(words);
+  expect(shown).toBeTruthy();
 });
 
 test("a tenant owner never sees the platform page", async () => {

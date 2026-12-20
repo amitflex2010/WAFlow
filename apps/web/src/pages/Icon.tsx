@@ -21,6 +21,7 @@ const PATHS = {
   signIn: "M10 4h9v16h-9M3 12h11M10 8l4 4-4 4",
   signOut: "M14 4H5v16h9M10 12h11M17 8l4 4-4 4",
   check: "M4 12.5l5 5L20 6.5",
+  cross: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
   database: "M4 6c0-4 16-4 16 0s-16 4-16 0zM4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0",
   queue: "M4 6h16M4 12h16M4 18h10",
@@ -46,4 +47,26 @@ export function Icon({ name }: { name: IconName }) {
       <path d={PATHS[name]} />
     </svg>
   );
+}
+
+/** Green tick or red cross. The shape differs too, so it does not rest on colour alone. */
+export function StatusIcon({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span className="status" role="img" aria-label={label} title={label} data-ok={ok}>
+      <Icon name={ok ? "check" : "cross"} />
+      <span className="sr">{label}</span>
+    </span>
+  );
+}
+
+const named = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+export function BusinessStatus({ status }: { status: string }) {
+  return <StatusIcon ok={status === "active"} label={named(status)} />;
+}
+
+export function WhatsAppStatus({ status }: { status: string | null | undefined }) {
+  const label =
+    status === "token_invalid" ? "WhatsApp token rejected" : `WhatsApp ${status ? status : "not connected"}`;
+  return <StatusIcon ok={status === "connected"} label={label} />;
 }

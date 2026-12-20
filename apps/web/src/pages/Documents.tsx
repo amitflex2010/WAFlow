@@ -65,7 +65,7 @@ export function Documents({ canManage }: { canManage: boolean }) {
       <p>The assistant answers from these.</p>
       {problem && <p role="alert">{problem}</p>}
       {canManage && (
-        <form onSubmit={upload}>
+        <form className="upload" onSubmit={upload}>
           <label
             className="drop"
             onDragOver={(event) => event.preventDefault()}

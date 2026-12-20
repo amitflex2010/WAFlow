@@ -51,7 +51,7 @@ function SignedIn({ me, onChange }: { me: Me; onChange: () => Promise<void> }) {
   const adminPage = window.location.pathname === "/admin";
   if (adminPage && !me.is_platform_admin)
     return (
-      <main>
+      <main className="narrow">
         <p role="alert">This page is for the super admin.</p>
         <a href="/">Go to your business</a>
       </main>

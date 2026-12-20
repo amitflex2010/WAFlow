@@ -180,6 +180,7 @@ test("trying a question shows the reply and the documents it used, then it is sw
   await user.type(await assistant.findByLabelText("Try a question"), "How much?");
   await user.click(assistant.getByRole("button", { name: "Ask" }));
   expect(await assistant.findByText("It is 300.")).toBeTruthy();
+  expect(assistant.getByText("How much?")).toBeTruthy();
   expect(assistant.getByText("From: prices.pdf")).toBeTruthy();
 
   const toggle = assistant.getByRole("switch", { name: "Assistant answers customers" });

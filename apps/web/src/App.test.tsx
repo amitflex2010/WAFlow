@@ -102,6 +102,23 @@ test("the workspace is split into tabs, so only one part shows at a time", async
   expect(screen.queryByRole("heading", { name: "Team" })).toBeNull();
 });
 
+test("a login for one business is offered no business picker", async () => {
+  server(workspace(["tenant.read"]));
+  render(<App />);
+
+  expect(await screen.findByRole("heading", { name: "Asha Salon" })).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Business" })).toBeNull();
+});
+
+test("someone invited into two businesses can still move between them", async () => {
+  const two = me(["tenant.read"]);
+  two.memberships.push({ tenant_id: "t2", name: "Ravi Bakery", role: "agent", status: "active" });
+  server({ ...workspace(["tenant.read"]), "GET /auth/me": () => reply(200, two) });
+  render(<App />);
+
+  expect(await screen.findByRole("combobox", { name: "Business" })).toBeTruthy();
+});
+
 test("a fault is shown as a fault, not as signed out", async () => {
   server({ "GET /auth/me": () => reply(502) });
   render(<App />);

@@ -3,7 +3,8 @@ import { api, type Me, type TenantDetail, type TenantUsage, type WhatsAppDetails
 import { attention } from "../services/attention";
 import { PaymentsPanel, Plans } from "./Billing";
 import { Field, Form } from "./Form";
-import { Icon, type IconName } from "./Icon";
+import { BusinessStatus, Icon, type IconName, WhatsAppStatus } from "./Icon";
+
 import { FailedJobs, Overview, SystemHealth } from "./Operations";
 import { QualityPanel } from "./Quality";
 import { Mark, TopBar } from "./Shell";
@@ -57,14 +58,18 @@ function TenantRow({ tenant, usage, reload }: RowProps) {
           </div>
         </dl>
       )}
-      <p className="quiet">
-        <span>{tenant.status}</span> · <span>{tenant.admin?.email ?? "No admin"}</span>
-        {tenant.admin?.must_change_password && <span> · has not changed the temporary password</span>}
+      <p className="quiet line">
+        <BusinessStatus status={tenant.status} />
+        <span>{tenant.admin?.email ?? "No admin"}</span>
+        {tenant.admin?.must_change_password && (
+          <span className="pill" data-off>
+            Temporary password not changed
+          </span>
+        )}
       </p>
-      <p className="quiet">
-        {tenant.whatsapp
-          ? `WhatsApp ${tenant.whatsapp.display_phone_number} (${tenant.whatsapp.connection_status === "token_invalid" ? "token rejected" : tenant.whatsapp.connection_status})`
-          : "WhatsApp not connected"}
+      <p className="quiet line">
+        <WhatsAppStatus status={tenant.whatsapp?.connection_status} />
+        <span>{tenant.whatsapp ? tenant.whatsapp.display_phone_number : "WhatsApp"}</span>
       </p>
       {message && <p role="status">{message}</p>}
       <details className="manage">

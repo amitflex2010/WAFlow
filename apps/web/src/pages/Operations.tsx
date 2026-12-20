@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type FailedJob, type Health, type TenantUsage } from "../services/api";
 import { rupees } from "./Billing";
-import { Icon, type IconName } from "./Icon";
+import { BusinessStatus, Icon, type IconName, WhatsAppStatus } from "./Icon";
 import { Mark } from "./Shell";
 
 const KINDS: Record<FailedJob["kind"], string> = {
@@ -49,43 +49,80 @@ function useLoaded<T>(fetcher: () => Promise<T>) {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
+function Figures({ rows }: { rows: [string, number][] }) {
+  return (
+    <dl className="rows">
+      {rows.map(([name, total]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{count(total)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Business({ tenant, currency }: { tenant: TenantUsage; currency: string }) {
   return (
     <li className="tenant">
       <div className="who">
         <Mark id={tenant.id} name={tenant.name} />
-        <h3>{tenant.name}</h3>
+        <div>
+          <h3>{tenant.name}</h3>
+          <p className="line">
+            <BusinessStatus status={tenant.status} />
+            <span aria-hidden="true">Business</span>
+            <WhatsAppStatus status={tenant.whatsapp_status} />
+            <span aria-hidden="true">WhatsApp</span>
+          </p>
+        </div>
       </div>
-      <p>
-        {tenant.status} · {tenant.whatsapp_status ? `WhatsApp ${tenant.whatsapp_status}` : "WhatsApp not connected"}
-      </p>
-      <p>
-        {count(tenant.messages_in)} received, {count(tenant.messages_out)} sent, {count(tenant.ai_replies)} by the
-        assistant
-      </p>
-      <p>
-        {count(tenant.handoffs)} handed over, {count(tenant.chats_waiting)} waiting now
-      </p>
-      <p>
-        {count(tenant.documents_ready)} ready, {count(tenant.documents_failed)} failed
-      </p>
-      <p>
-        {count(tenant.tokens_shared)} on the shared key, {count(tenant.tokens_own)} on their own
-      </p>
-      <p>{count(tenant.failures)} failures</p>
-      {tenant.estimated_cost !== null && (
-        <p>
-          Model cost about {tenant.estimated_cost.toFixed(2)} {currency} on the shared key
-        </p>
-      )}
-      <p>
-        {count(tenant.unanswered)} questions not answered, {count(tenant.eval_tokens)} tokens spent on test runs
-      </p>
-      <p>
+      <dl className="figures">
+        {(
+          [
+            ["Received", tenant.messages_in],
+            ["Sent", tenant.messages_out],
+            ["By the assistant", tenant.ai_replies],
+          ] as const
+        ).map(([name, total]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{count(total)}</dd>
+          </div>
+        ))}
+      </dl>
+      <Figures
+        rows={[
+          ["Handed over", tenant.handoffs],
+          ["Waiting now", tenant.chats_waiting],
+          ["Documents ready", tenant.documents_ready],
+          ["Documents failed", tenant.documents_failed],
+          ["Questions not answered", tenant.unanswered],
+          ["Failures", tenant.failures],
+        ]}
+      />
+      <p className="quiet">
         {tenant.plan
           ? `${tenant.plan}: ${count(tenant.plan_used)} of ${tenant.plan_limit === null ? "unlimited" : count(tenant.plan_limit)} AI conversations`
           : "No plan"}
       </p>
+      <details>
+        <summary>
+          <Icon name="bot" /> Model use and cost
+        </summary>
+        <Figures
+          rows={[
+            ["Tokens on the shared key", tenant.tokens_shared],
+            ["Tokens on their own key", tenant.tokens_own],
+            ["Tokens on test runs", tenant.eval_tokens],
+          ]}
+        />
+        {tenant.estimated_cost !== null && (
+          <p>
+            Model cost about {tenant.estimated_cost.toFixed(2)} {currency} on the shared key
+          </p>
+        )}
+      </details>
     </li>
   );
 }
@@ -97,17 +134,21 @@ export function Overview() {
   return (
     <section aria-label="Overview">
       <h2>Overview</h2>
-      <label>
-        Period
-        <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
-          <option value={1}>Last 24 hours</option>
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-        </select>
-      </label>
-      {status}
-      <p>Model use is counted in tokens. Messages, the assistant and documents are listed per business.</p>
-      {data && <p>Received in this period: {rupees(data.received_minor_units)}</p>}
+      <div className="toolbar">
+        <label>
+          Period
+          <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
+            <option value={1}>Last 24 hours</option>
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+          </select>
+        </label>
+        {data && <p className="total">Received in this period: {rupees(data.received_minor_units)}</p>}
+        {status}
+      </div>
+      <p className="quiet">
+        Model use is counted in tokens. Messages, the assistant and documents are listed per business.
+      </p>
       {data?.tenants.length === 0 && <p>No businesses yet.</p>}
       <ul className="cards">
         {data?.tenants.map((tenant) => (
@@ -125,14 +166,37 @@ export function FailedJobs() {
       <h2>Failed jobs</h2>
       {status}
       {data?.length === 0 && <p>Nothing has failed in the last 30 days.</p>}
-      <ul>
-        {data?.map((job) => (
-          <li key={`${job.kind}-${job.id}`}>
-            <Mark id={job.tenant_id} name={job.tenant_name} small /> <strong>{job.tenant_name}</strong>{" "}
-            <span>{KINDS[job.kind]}</span> <code>{job.code}</code> <small>{new Date(job.at).toLocaleString()}</small>
-          </li>
-        ))}
-      </ul>
+      {!!data?.length && (
+        <div className="scroll">
+          <table aria-label="Failed jobs">
+            <thead>
+              <tr>
+                <th scope="col">Business</th>
+                <th scope="col">What failed</th>
+                <th scope="col">Error code</th>
+                <th scope="col">When</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((job) => (
+                <tr key={`${job.kind}-${job.id}`}>
+                  <td>
+                    <span className="line">
+                      <Mark id={job.tenant_id} name={job.tenant_name} small />
+                      <strong>{job.tenant_name}</strong>
+                    </span>
+                  </td>
+                  <td>{KINDS[job.kind]}</td>
+                  <td>
+                    <code>{job.code}</code>
+                  </td>
+                  <td>{new Date(job.at).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
