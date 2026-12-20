@@ -3,6 +3,8 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
+
 from app.core.context import TenantContext
 from app.core.errors import ApiError
 from app.models.tables import EmailToken, TenantUser, User
@@ -90,6 +92,15 @@ def join(context: TenantContext, user: User, role: str) -> None:
     if members.find_by_user(context.db, context.tenant_id, user.id):
         raise ApiError(409, "already_member", "You are already a member of this business.")
     membership = TenantUser(id=uuid.uuid4(), tenant_id=context.tenant_id, user_id=user.id, role=role)
-    context.db.add(membership)
+    try:
+        with context.db.begin_nested():
+            context.db.add(membership)
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) != "23505":
+            raise
+        # Said only to the invited person, so no business learns that the address is used elsewhere.
+        raise ApiError(
+            409, "one_business", "This email already belongs to a business. Ask to be invited with a different email."
+        ) from None
     tokens.expire_unused(context.db, tokens.INVITATION, user.email, context.tenant_id)
     audit.by(context, "member.joined", "member", membership.id, role=role)

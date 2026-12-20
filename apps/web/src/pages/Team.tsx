@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Invitation, type Member } from "../services/api";
 import { Field, Form } from "./Form";
+import { Icon } from "./Icon";
 
 const ROLES = ["owner", "admin", "manager", "agent", "viewer"];
 
@@ -49,10 +50,13 @@ export function Team({ canManage }: { canManage: boolean }) {
                   onChange={(event) => run(() => api.changeRole(member.id, event.target.value))}
                 >
                   {ROLES.map((role) => (
-                    <option key={role}>{role}</option>
+                    <option key={role} value={role}>
+                      {role.charAt(0).toUpperCase() + role.slice(1)}
+                    </option>
                   ))}
                 </select>
-                <button type="button" onClick={() => run(() => api.removeMember(member.id))}>
+                <button type="button" className="danger" onClick={() => run(() => api.removeMember(member.id))}>
+                  <Icon name="trash" />
                   Remove
                 </button>
               </>
@@ -66,6 +70,7 @@ export function Team({ canManage }: { canManage: boolean }) {
         <>
           <Form
             submit="Send invitation"
+            icon="send"
             resetOnDone
             action={async (values) => {
               setMessage("");
@@ -74,12 +79,14 @@ export function Team({ canManage }: { canManage: boolean }) {
               await load();
             }}
           >
-            <Field label="Invite by email" name="email" type="email" />
+            <Field label="Invite by email" name="email" type="email" icon="mail" />
             <label>
               Role
               <select name="role" defaultValue="agent">
                 {ROLES.map((role) => (
-                  <option key={role}>{role}</option>
+                  <option key={role} value={role}>
+                    {role.charAt(0).toUpperCase() + role.slice(1)}
+                  </option>
                 ))}
               </select>
             </label>

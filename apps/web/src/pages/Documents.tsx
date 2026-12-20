@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type KnowledgeDocument } from "../services/api";
+import { Icon } from "./Icon";
 
 const POLL_MS = 3000;
 
@@ -13,6 +14,7 @@ export function Documents({ canManage }: { canManage: boolean }) {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<File | null>(null);
 
   const load = useCallback(async () => {
     setDocuments(await api.documents());
@@ -46,29 +48,45 @@ export function Documents({ canManage }: { canManage: boolean }) {
   function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const file = (form.elements.namedItem("file") as HTMLInputElement).files?.[0];
-    if (!file) {
+    if (!picked) {
       setProblem("Choose a file first.");
       return;
     }
     void run(async () => {
-      await api.uploadDocument(file);
+      await api.uploadDocument(picked);
       form.reset();
+      setPicked(null);
     });
   }
 
   return (
     <section aria-label="Documents">
       <h2>Documents</h2>
-      <p>The assistant answers from these. PDF, Word, text or CSV, up to 10 MB each.</p>
+      <p>The assistant answers from these.</p>
       {problem && <p role="alert">{problem}</p>}
       {canManage && (
-        <form onSubmit={upload}>
-          <label>
-            Choose a file
-            <input type="file" name="file" accept=".pdf,.docx,.txt,.md,.csv" />
+        <form className="upload" onSubmit={upload}>
+          <label
+            className="drop"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              setPicked(event.dataTransfer.files[0] ?? null);
+            }}
+          >
+            <Icon name="upload" />
+            <strong>{picked ? picked.name : "Drop a file here, or click to choose"}</strong>
+            <small>PDF, Word, text or CSV, up to 10 MB</small>
+            <input
+              type="file"
+              name="file"
+              aria-label="Choose a file"
+              accept=".pdf,.docx,.txt,.md,.csv"
+              onChange={(event) => setPicked(event.target.files?.[0] ?? null)}
+            />
           </label>
           <button type="submit" disabled={busy}>
+            <Icon name="upload" />
             Upload
           </button>
         </form>
@@ -76,7 +94,11 @@ export function Documents({ canManage }: { canManage: boolean }) {
       <ul>
         {documents.map((document) => (
           <li key={document.id}>
-            <span>{document.filename}</span> <span>{status(document)}</span>
+            <Icon name="doc" />
+            <span className="grow">{document.filename}</span>{" "}
+            <span className="pill" data-state={document.status}>
+              {status(document)}
+            </span>
             {canManage && (
               <>
                 {document.status === "failed" && (
@@ -85,14 +107,17 @@ export function Documents({ canManage }: { canManage: boolean }) {
                     aria-label={`Index ${document.filename} again`}
                     onClick={() => run(() => api.reindexDocument(document.id))}
                   >
+                    <Icon name="retry" />
                     Index again
                   </button>
                 )}
                 <button
                   type="button"
+                  className="danger"
                   aria-label={`Delete ${document.filename}`}
                   onClick={() => run(() => api.deleteDocument(document.id))}
                 >
+                  <Icon name="trash" />
                   Delete
                 </button>
               </>

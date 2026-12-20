@@ -1,10 +1,16 @@
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, useState } from "react";
+import { Icon, type IconName } from "./Icon";
 
-export function Field({ label, ...input }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+type FieldProps = { label: string; icon?: IconName } & InputHTMLAttributes<HTMLInputElement>;
+
+export function Field({ label, icon, ...input }: FieldProps) {
   return (
     <label>
       {label}
-      <input required {...input} />
+      <span className={icon ? "with-icon" : "plain"}>
+        {icon && <Icon name={icon} />}
+        <input required {...input} />
+      </span>
     </label>
   );
 }
@@ -13,6 +19,7 @@ export function Field({ label, ...input }: { label: string } & InputHTMLAttribut
 export function Form(props: {
   action: (values: Record<string, string>) => Promise<unknown>;
   submit: string;
+  icon?: IconName;
   children: ReactNode;
   resetOnDone?: boolean;
 }) {
@@ -39,6 +46,7 @@ export function Form(props: {
       {props.children}
       {problem && <p role="alert">{problem}</p>}
       <button type="submit" disabled={busy}>
+        {props.icon && <Icon name={props.icon} />}
         {props.submit}
       </button>
     </form>

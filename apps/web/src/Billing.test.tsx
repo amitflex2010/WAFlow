@@ -106,8 +106,16 @@ test("a business sees its plan, what it has used and its receipts", async () => 
 
   expect(await section.findByText("Starter, ₹2,999 a month")).toBeTruthy();
   expect(section.getByText("12 of 500 AI conversations used this month")).toBeTruthy();
-  expect(section.getByText("WhatsApp: 30 received, 28 sent, 2 templates")).toBeTruthy();
-  expect(section.getByText("Model use: 4,321 tokens on the shared key, 0 on your own")).toBeTruthy();
+  const meter = section.getByRole("progressbar", { name: "AI conversations used" });
+  expect([meter.getAttribute("value"), meter.getAttribute("max")]).toEqual(["12", "500"]);
+  for (const [label, value] of [
+    ["Messages received", "30"],
+    ["Messages sent", "28"],
+    ["Templates sent", "2"],
+    ["Tokens on the shared key", "4,321"],
+    ["Tokens on your own key", "0"],
+  ])
+    expect(section.getByText(label).nextElementSibling?.textContent).toBe(value);
   expect(section.getByText(/Receipt 7/).textContent).toContain("₹2,999");
   expect(section.queryByRole("alert")).toBeNull();
 });
@@ -142,7 +150,7 @@ test("the super admin records a payment in rupees", async () => {
     "POST /platform/tenants/t1/payments": () => reply(201),
   });
 
-  expect(await screen.findByText("Model use: 4,321 tokens on the shared key, 0 on their own")).toBeTruthy();
+  expect(await screen.findByText("Tokens on their own key")).toBeTruthy();
   await user.selectOptions(await screen.findByLabelText("Plan"), "p1");
   await user.clear(screen.getByLabelText("Months"));
   await user.type(screen.getByLabelText("Months"), "3");

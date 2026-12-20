@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -57,7 +57,12 @@ function server(routes: Record<string, () => Response>, permissions = ALL) {
 const call = (fetch: ReturnType<typeof server>, method: string, path: string) =>
   fetch.mock.calls.find(([url, init]) => url === `/api/v1${path}` && init?.method === method)?.[1];
 
-const section = async (name: string) => within(await screen.findByRole("region", { name }));
+const TABS: Record<string, string> = { Documents: "Documents", Assistant: "Assistant", "OpenAI key": "Assistant" };
+
+async function section(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name: TABS[name] }));
+  return within(await screen.findByRole("region", { name }));
+}
 
 beforeEach(() => window.history.pushState({}, "", "/"));
 
@@ -89,6 +94,20 @@ test("an uploaded file is sent and its progress followed", async () => {
   expect((body.get("file") as File).name).toBe("prices.pdf");
   expect(call(fetch, "POST", "/documents")?.headers).toBeUndefined();
 }, 10000);
+
+test("a chosen or dropped file is named before it is uploaded", async () => {
+  server({});
+  render(<App />);
+  const user = userEvent.setup();
+  const documents = await section("Documents");
+  const input = documents.getByLabelText("Choose a file");
+
+  await user.upload(input, new File(["a"], "menu.pdf"));
+  expect(documents.getByText("menu.pdf")).toBeTruthy();
+
+  fireEvent.drop(input, { dataTransfer: { files: [new File(["b"], "hours.txt")] } });
+  expect(documents.getByText("hours.txt")).toBeTruthy();
+});
 
 test("a failed document says why and can be indexed again or deleted", async () => {
   const fetch = server({
@@ -161,11 +180,15 @@ test("trying a question shows the reply and the documents it used, then it is sw
   await user.type(await assistant.findByLabelText("Try a question"), "How much?");
   await user.click(assistant.getByRole("button", { name: "Ask" }));
   expect(await assistant.findByText("It is 300.")).toBeTruthy();
+  expect(assistant.getByText("How much?")).toBeTruthy();
   expect(assistant.getByText("From: prices.pdf")).toBeTruthy();
 
-  await user.click(assistant.getByRole("button", { name: "Switch on" }));
+  const toggle = assistant.getByRole("switch", { name: "Assistant answers customers" });
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  await user.click(toggle);
   expect(await assistant.findByText("Switched on")).toBeTruthy();
-  await user.click(assistant.getByRole("button", { name: "Switch off" }));
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  await user.click(toggle);
   expect(await assistant.findByText("Switched off")).toBeTruthy();
   expect(JSON.parse(String(call(fetch, "PATCH", "/agents/a1")?.body))).toEqual({ status: "inactive" });
 });

@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/hind": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

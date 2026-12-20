@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type WhatsAppAccount } from "../services/api";
+import { WhatsAppStatus } from "./Icon";
 
 const STATES: Record<string, string> = {
-  connected: "Connected",
   token_invalid: "Meta rejected the access token. Ask the platform operator to reconnect the number.",
 };
 
@@ -23,10 +23,11 @@ export function Connection() {
       <ul>
         {live?.map((account) => (
           <li key={account.id}>
-            <span>{account.display_phone_number}</span>{" "}
-            <span role={account.connection_status === "connected" ? undefined : "alert"}>
-              {STATES[account.connection_status] ?? account.connection_status}
-            </span>
+            <WhatsAppStatus status={account.connection_status} />
+            <span>{account.display_phone_number}</span>
+            {account.connection_status !== "connected" && (
+              <span role="alert">{STATES[account.connection_status] ?? account.connection_status}</span>
+            )}
           </li>
         ))}
       </ul>

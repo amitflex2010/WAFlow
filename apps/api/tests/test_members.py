@@ -4,6 +4,7 @@ import uuid
 import pytest
 from conftest import PASSWORD
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 TENANT = "/api/v1/tenant"
 
@@ -120,10 +121,36 @@ def test_an_invitation_works_once_and_expires(client, register, login, outbox, o
     assert join(client, second).status_code == 400
 
 
-def test_an_existing_account_must_be_signed_in_to_accept(client, register, login, outbox):
+def leave(client, login, email):
+    """An account that belongs to no business: it joined the signed-in owner's and was removed."""
+    member = next(m for m in client.get(f"{TENANT}/members").json() if m["email"] == email)
+    assert client.delete(f"{TENANT}/members/{member['id']}").status_code == 204
+
+
+def test_an_email_that_belongs_to_a_business_cannot_join_another(client, register, login, outbox):
     register("owner@example.com", "Asha Salon")
     register("ravi@example.com", "Ravi Salon")
     login("owner@example.com")
+    token = invite(client, outbox, "ravi@example.com", "manager")
+
+    login("ravi@example.com")
+    refused = client.post("/api/v1/auth/accept-invitation", json={"token": token})
+
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "one_business"
+    me = client.get("/api/v1/auth/me").json()
+    assert [(m["name"], m["role"]) for m in me["memberships"]] == [("Ravi Salon", "owner")]
+    # The refusal does not use the link up, and the inviter is told nothing about the other business.
+    login("owner@example.com")
+    assert [i["email"] for i in client.get(f"{TENANT}/invitations").json()] == ["ravi@example.com"]
+
+
+def test_an_account_without_a_business_must_be_signed_in_to_join_one(client, register, login, outbox):
+    register("owner@example.com", "Asha Salon")
+    login("owner@example.com")
+    assert join(client, invite(client, outbox, "ravi@example.com", "agent")).status_code == 204
+    login("owner@example.com")
+    leave(client, login, "ravi@example.com")
     token = invite(client, outbox, "ravi@example.com", "manager")
 
     anonymous = join(client, token, password="someone elses guess")
@@ -133,10 +160,21 @@ def test_an_existing_account_must_be_signed_in_to_accept(client, register, login
     login("ravi@example.com")
     assert client.post("/api/v1/auth/accept-invitation", json={"token": token}).status_code == 204
     me = client.get("/api/v1/auth/me").json()
-    assert sorted((m["name"], m["role"]) for m in me["memberships"]) == [
-        ("Asha Salon", "manager"),
-        ("Ravi Salon", "owner"),
-    ]
+    assert [(m["name"], m["role"]) for m in me["memberships"]] == [("Asha Salon", "manager")]
+
+
+def test_the_database_itself_refuses_a_second_business_for_one_login(client, register, owner_engine):
+    register("owner@example.com", "Asha Salon")
+    register("ravi@example.com", "Ravi Salon")
+
+    with pytest.raises(IntegrityError), owner_engine.begin() as connection:
+        asha = connection.execute(text("select id from tenants where name = 'Asha Salon'")).scalar_one()
+        ravi = connection.execute(text("select id from users where email = 'ravi@example.com'")).scalar_one()
+        connection.execute(text("select set_config('app.tenant_id', :t, true)"), {"t": str(asha)})
+        connection.execute(
+            text("insert into tenant_users (tenant_id, user_id, role) values (:t, :u, 'agent')"),
+            {"t": asha, "u": ravi},
+        )
 
 
 def test_invitations_to_one_address_are_limited(client, register, login):
@@ -171,16 +209,12 @@ def test_a_second_invitation_dies_when_the_first_is_accepted(client, register, l
 
 def test_a_removed_member_cannot_rejoin_with_an_old_link(client, register, login, outbox):
     register("owner@example.com")
-    register("ravi@example.com", "Ravi Salon")
     login("owner@example.com")
     link = invite(client, outbox, "ravi@example.com", "agent")
-    # Ravi is added by another route, then removed while the first link is still unused.
-    newer = invite(client, outbox, "ravi@example.com", "agent")
-    login("ravi@example.com")
-    assert client.post("/api/v1/auth/accept-invitation", json={"token": newer}).status_code == 204
+    # Ravi joins by a newer link, then is removed while the first one is still unused.
+    assert join(client, invite(client, outbox, "ravi@example.com", "agent")).status_code == 204
     login("owner@example.com")
-    member = next(m for m in client.get(f"{TENANT}/members").json() if m["email"] == "ravi@example.com")
-    assert client.delete(f"{TENANT}/members/{member['id']}").status_code == 204
+    leave(client, login, "ravi@example.com")
 
     login("ravi@example.com")
     assert client.post("/api/v1/auth/accept-invitation", json={"token": link}).status_code == 400
