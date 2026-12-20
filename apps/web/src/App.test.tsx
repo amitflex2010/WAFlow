@@ -110,10 +110,8 @@ test("a login for one business is offered no business picker", async () => {
   expect(screen.queryByRole("combobox", { name: "Business" })).toBeNull();
 });
 
-test("someone invited into two businesses can still move between them", async () => {
-  const two = me(["tenant.read"]);
-  two.memberships.push({ tenant_id: "t2", name: "Ravi Bakery", role: "agent", status: "active" });
-  server({ ...workspace(["tenant.read"]), "GET /auth/me": () => reply(200, two) });
+test("a session that lost its business can pick the one the login now belongs to", async () => {
+  server({ "GET /auth/me": () => reply(200, { ...me([]), active_tenant_id: null }) });
   render(<App />);
 
   expect(await screen.findByRole("combobox", { name: "Business" })).toBeTruthy();

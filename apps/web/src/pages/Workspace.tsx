@@ -73,13 +73,9 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
         )}
         <span>{me.user.email}</span>
         {me.is_platform_admin && <a href="/admin">Super admin</a>}
-        {(me.memberships.length > 1 || (!active && me.memberships.length > 0)) && (
-          <select
-            aria-label="Business"
-            value={active ?? ""}
-            onChange={(event) => run(() => api.switchTenant(event.target.value))}
-          >
-            {!active && <option value="">Choose a business</option>}
+        {!active && me.memberships.length > 0 && (
+          <select aria-label="Business" value="" onChange={(event) => run(() => api.switchTenant(event.target.value))}>
+            <option value="">Choose a business</option>
             {me.memberships.map((membership) => (
               <option key={membership.tenant_id} value={membership.tenant_id}>
                 {membership.name}

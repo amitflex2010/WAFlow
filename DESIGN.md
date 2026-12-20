@@ -48,4 +48,4 @@ Decided in `services/attention.ts` from figures the API already returns. Change 
 - Sign-in carries an original drawing (`pages/SignInArt.tsx`) and only claims the product already meets.
 - Connected or active is a green tick, anything else a red cross (`StatusIcon`), with its words for screen
   readers and on hover. A problem that needs action is still written out.
-- The business picker appears only for a login that belongs to more than one business.
+- One login belongs to one business (enforced by the server), so there is no business picker in normal use.
