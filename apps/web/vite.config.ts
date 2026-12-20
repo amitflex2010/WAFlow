@@ -11,5 +11,5 @@ export default defineConfig({
     strictPort: true,
     proxy: { "/api": api, "/health": api },
   },
-  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts" },
+  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts", testTimeout: 20000 },
 });

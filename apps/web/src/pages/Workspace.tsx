@@ -7,6 +7,7 @@ import { Documents } from "./Documents";
 import { Field, Form } from "./Form";
 import { Inbox } from "./Inbox";
 import { ModelKey } from "./ModelKey";
+import { TopBar } from "./Shell";
 import { Team } from "./Team";
 import { Unanswered } from "./Unanswered";
 
@@ -34,8 +35,8 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
   }
 
   return (
-    <main>
-      <header>
+    <>
+      <TopBar>
         {can("conversations.read") && <a href={inbox ? "/" : "/inbox"}>{inbox ? "Setup" : "Inbox"}</a>}
         <span>{me.user.email}</span>
         {me.is_platform_admin && <a href="/admin">Super admin</a>}
@@ -56,52 +57,54 @@ export function Workspace({ me, onChange }: { me: Me; onChange: () => Promise<vo
         <button type="button" onClick={() => run(() => api.logout())}>
           Sign out
         </button>
-      </header>
-      {problem && <p role="alert">{problem}</p>}
-      {!active && <p>You are not working in any business yet.</p>}
-      {tenant && inbox && (
-        <>
-          <h1>{tenant.name}</h1>
-          <Inbox
-            key={tenant.id}
-            userId={me.user.id}
-            canReply={can("whatsapp.send")}
-            canAssign={can("conversations.assign")}
-          />
-        </>
-      )}
-      {tenant && !inbox && (
-        <>
-          <h1>{tenant.name}</h1>
-          {tenant.status === "suspended" && <p role="alert">This business is suspended. Changes are turned off.</p>}
-          {can("tenant.update") && (
-            <section>
-              <h2>Business profile</h2>
-              <Form
-                key={tenant.id}
-                submit="Save business"
-                action={async (values) => {
-                  setSaved(false);
-                  setTenant(await api.updateTenant({ name: values.name, timezone: values.timezone }));
-                  setSaved(true);
-                  await onChange();
-                }}
-              >
-                <Field label="Name" name="name" defaultValue={tenant.name} />
-                <Field label="Time zone" name="timezone" defaultValue={tenant.timezone} />
-              </Form>
-              {saved && <p role="status">Saved.</p>}
-            </section>
-          )}
-          {can("billing.read") && <PlanAndUsage key={`b-${tenant.id}`} />}
-          {can("whatsapp.read") && <Connection key={`w-${tenant.id}`} />}
-          {can("knowledge.read") && <Documents key={`d-${tenant.id}`} canManage={can("knowledge.manage")} />}
-          {can("knowledge.read") && <Unanswered key={`u-${tenant.id}`} canManage={can("knowledge.manage")} />}
-          {can("agents.read") && <Assistant key={`a-${tenant.id}`} canManage={can("agents.manage")} />}
-          {can("agents.manage") && <ModelKey key={`k-${tenant.id}`} />}
-          {can("members.read") && <Team key={tenant.id} canManage={can("members.manage")} />}
-        </>
-      )}
-    </main>
+      </TopBar>
+      <main>
+        {problem && <p role="alert">{problem}</p>}
+        {!active && <p>You are not working in any business yet.</p>}
+        {tenant && inbox && (
+          <>
+            <h1>{tenant.name}</h1>
+            <Inbox
+              key={tenant.id}
+              userId={me.user.id}
+              canReply={can("whatsapp.send")}
+              canAssign={can("conversations.assign")}
+            />
+          </>
+        )}
+        {tenant && !inbox && (
+          <>
+            <h1>{tenant.name}</h1>
+            {tenant.status === "suspended" && <p role="alert">This business is suspended. Changes are turned off.</p>}
+            {can("tenant.update") && (
+              <section>
+                <h2>Business profile</h2>
+                <Form
+                  key={tenant.id}
+                  submit="Save business"
+                  action={async (values) => {
+                    setSaved(false);
+                    setTenant(await api.updateTenant({ name: values.name, timezone: values.timezone }));
+                    setSaved(true);
+                    await onChange();
+                  }}
+                >
+                  <Field label="Name" name="name" defaultValue={tenant.name} />
+                  <Field label="Time zone" name="timezone" defaultValue={tenant.timezone} />
+                </Form>
+                {saved && <p role="status">Saved.</p>}
+              </section>
+            )}
+            {can("billing.read") && <PlanAndUsage key={`b-${tenant.id}`} />}
+            {can("whatsapp.read") && <Connection key={`w-${tenant.id}`} />}
+            {can("knowledge.read") && <Documents key={`d-${tenant.id}`} canManage={can("knowledge.manage")} />}
+            {can("knowledge.read") && <Unanswered key={`u-${tenant.id}`} canManage={can("knowledge.manage")} />}
+            {can("agents.read") && <Assistant key={`a-${tenant.id}`} canManage={can("agents.manage")} />}
+            {can("agents.manage") && <ModelKey key={`k-${tenant.id}`} />}
+            {can("members.read") && <Team key={tenant.id} canManage={can("members.manage")} />}
+          </>
+        )}
+      </main>
+    </>
   );
 }

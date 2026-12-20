@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Me, type TenantDetail, type WhatsAppDetails } from "../services/api";
+import { api, type Me, type TenantDetail, type TenantUsage, type WhatsAppDetails } from "../services/api";
+import { attention } from "../services/attention";
 import { PaymentsPanel, Plans } from "./Billing";
 import { Field, Form } from "./Form";
 import { FailedJobs, Overview, SystemHealth } from "./Operations";
 import { QualityPanel } from "./Quality";
+import { Mark, TopBar } from "./Shell";
 
 function WhatsAppFields({ required }: { required: boolean }) {
   return (
@@ -21,18 +23,46 @@ const details = (values: Record<string, string>): WhatsAppDetails => ({
   access_token: values.access_token,
 });
 
-function TenantRow({ tenant, reload }: { tenant: TenantDetail; reload: () => Promise<void> }) {
+type RowProps = { tenant: TenantDetail; usage: TenantUsage | null; reload: () => Promise<void> };
+
+function TenantRow({ tenant, usage, reload }: RowProps) {
   const [message, setMessage] = useState("");
+  const { level, reason } = attention(tenant, usage);
   return (
-    <li className="tenant">
-      <h3>{tenant.name}</h3>
-      <p>
+    <li className={level === "Act now" ? "tenant needs-action" : "tenant"}>
+      <div className="who">
+        <Mark id={tenant.id} name={tenant.name} />
+        <div>
+          <h3>{tenant.name}</h3>
+          <strong className="level" data-level={level}>
+            {level}
+          </strong>
+        </div>
+      </div>
+      <p>{reason}</p>
+      {usage && (
+        <dl className="figures">
+          <div>
+            <dt>Waiting</dt>
+            <dd>{usage.chats_waiting.toLocaleString("en-US")}</dd>
+          </div>
+          <div>
+            <dt>Failed, 24 h</dt>
+            <dd>{usage.failures.toLocaleString("en-US")}</dd>
+          </div>
+          <div>
+            <dt>Messages, 24 h</dt>
+            <dd>{usage.messages_in.toLocaleString("en-US")}</dd>
+          </div>
+        </dl>
+      )}
+      <p className="quiet">
         <span>{tenant.status}</span> · <span>{tenant.admin?.email ?? "No admin"}</span>
         {tenant.admin?.must_change_password && <span> · has not changed the temporary password</span>}
       </p>
-      <p>
+      <p className="quiet">
         {tenant.whatsapp
-          ? `WhatsApp ${tenant.whatsapp.display_phone_number} (${tenant.whatsapp.connection_status})`
+          ? `WhatsApp ${tenant.whatsapp.display_phone_number} (${tenant.whatsapp.connection_status === "token_invalid" ? "token rejected" : tenant.whatsapp.connection_status})`
           : "WhatsApp not connected"}
       </p>
       {message && <p role="status">{message}</p>}
@@ -59,6 +89,7 @@ function TenantRow({ tenant, reload }: { tenant: TenantDetail; reload: () => Pro
           <p>Messages will stop and the stored token is deleted.</p>
           <button
             type="button"
+            className="danger"
             onClick={async () => {
               setMessage("");
               try {
@@ -122,6 +153,7 @@ function TenantRow({ tenant, reload }: { tenant: TenantDetail; reload: () => Pro
 
 export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<void> }) {
   const [tenants, setTenants] = useState<TenantDetail[]>([]);
+  const [usage, setUsage] = useState<Map<string, TenantUsage>>(new Map());
   const [message, setMessage] = useState("");
   const [warning, setWarning] = useState("");
   const [problem, setProblem] = useState("");
@@ -129,7 +161,10 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
 
   const load = useCallback(async () => {
     try {
-      setTenants(await api.tenants());
+      // The list matters more than its figures: it is shown even when they cannot be loaded.
+      const [found, figures] = await Promise.all([api.tenants(), api.platformUsage(1).catch(() => null)]);
+      setTenants(found);
+      setUsage(new Map(figures?.tenants?.map((t) => [t.id, t])));
       setProblem("");
     } catch (error) {
       setProblem((error as Error).message);
@@ -140,90 +175,103 @@ export function SuperAdmin({ me, onChange }: { me: Me; onChange: () => Promise<v
     void load();
   }, [load]);
 
+  const rank = (tenant: TenantDetail) => attention(tenant, usage.get(tenant.id) ?? null).rank;
+  const ordered = [...tenants].sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+
   return (
-    <main>
-      <header>
+    <>
+      <TopBar
+        nav={
+          <nav aria-label="Platform">
+            {["Tenants", "Plans", "Overview", "Failed jobs", "Health"].map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-current={view === name ? "page" : undefined}
+                onClick={() => setView(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+        }
+      >
         <span>{me.user.email}</span>
         {me.memberships.length > 0 && <a href="/">My business</a>}
         <button type="button" onClick={() => api.logout().then(onChange)}>
           Sign out
         </button>
-      </header>
-      <h1>Super admin</h1>
-      <nav aria-label="Platform">
-        {["Tenants", "Plans", "Overview", "Failed jobs", "Health"].map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={view === name ? "page" : undefined}
-            onClick={() => setView(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      {view === "Plans" && <Plans />}
-      {view === "Overview" && <Overview />}
-      {view === "Failed jobs" && <FailedJobs />}
-      {view === "Health" && <SystemHealth />}
-      {view === "Tenants" && (
-        <>
-          {problem && <p role="alert">{problem}</p>}
+      </TopBar>
+      <main className="wide">
+        <h1>Super admin</h1>
+        {view === "Plans" && <Plans />}
+        {view === "Overview" && <Overview />}
+        {view === "Failed jobs" && <FailedJobs />}
+        {view === "Health" && <SystemHealth />}
+        {view === "Tenants" && (
+          <>
+            {problem && <p role="alert">{problem}</p>}
 
-          <section aria-label="Add a tenant">
-            <h2>Add a tenant</h2>
-            <Form
-              submit="Create tenant"
-              resetOnDone
-              action={async (values) => {
-                setMessage("");
-                setWarning("");
-                const wantsWhatsApp = values.waba_id || values.phone_number_id || values.access_token;
-                const created = await api.createTenant({
-                  name: values.name,
-                  timezone: values.timezone,
-                  admin: { full_name: values.full_name, email: values.email, password: values.password },
-                  ...(wantsWhatsApp ? { whatsapp: details(values) } : {}),
-                });
-                setMessage("Tenant created.");
-                if (created.whatsapp_error)
-                  setWarning(`WhatsApp was not connected: ${created.whatsapp_error} Correct it on the tenant below.`);
-                await load();
-              }}
-            >
-              <Field label="Business name" name="name" autoComplete="off" />
-              <Field
-                label="Time zone"
-                name="timezone"
-                defaultValue={Intl.DateTimeFormat().resolvedOptions().timeZone}
-              />
-              <h3>Tenant admin</h3>
-              <Field label="Admin name" name="full_name" autoComplete="off" />
-              <Field label="Admin email" name="email" type="email" autoComplete="off" />
-              <Field
-                label="Temporary password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={10}
-              />
-              <h3>WhatsApp (can be added later)</h3>
-              <WhatsAppFields required={false} />
-            </Form>
-            {message && <p role="status">{message}</p>}
-            {warning && <p role="alert">{warning}</p>}
-          </section>
-
-          <section>
-            <h2>Tenants</h2>
-            <ul>
-              {tenants.map((tenant) => (
-                <TenantRow key={tenant.id} tenant={tenant} reload={load} />
-              ))}
-            </ul>
-          </section>
-        </>
-      )}
-    </main>
+            <section className="plain">
+              <h2>Tenants</h2>
+              <p className="quiet">The ones that need you come first.</p>
+              <ul className="cards">
+                {ordered.map((tenant) => (
+                  <TenantRow key={tenant.id} tenant={tenant} usage={usage.get(tenant.id) ?? null} reload={load} />
+                ))}
+              </ul>
+            </section>
+            <section aria-label="Add a tenant">
+              <h2>Add a tenant</h2>
+              <details>
+                <summary>New business details</summary>
+                <Form
+                  submit="Create tenant"
+                  resetOnDone
+                  action={async (values) => {
+                    setMessage("");
+                    setWarning("");
+                    const wantsWhatsApp = values.waba_id || values.phone_number_id || values.access_token;
+                    const created = await api.createTenant({
+                      name: values.name,
+                      timezone: values.timezone,
+                      admin: { full_name: values.full_name, email: values.email, password: values.password },
+                      ...(wantsWhatsApp ? { whatsapp: details(values) } : {}),
+                    });
+                    setMessage("Tenant created.");
+                    if (created.whatsapp_error)
+                      setWarning(
+                        `WhatsApp was not connected: ${created.whatsapp_error} Correct it on the tenant below.`,
+                      );
+                    await load();
+                  }}
+                >
+                  <Field label="Business name" name="name" autoComplete="off" />
+                  <Field
+                    label="Time zone"
+                    name="timezone"
+                    defaultValue={Intl.DateTimeFormat().resolvedOptions().timeZone}
+                  />
+                  <h3>Tenant admin</h3>
+                  <Field label="Admin name" name="full_name" autoComplete="off" />
+                  <Field label="Admin email" name="email" type="email" autoComplete="off" />
+                  <Field
+                    label="Temporary password"
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={10}
+                  />
+                  <h3>WhatsApp (can be added later)</h3>
+                  <WhatsAppFields required={false} />
+                </Form>
+              </details>
+              {message && <p role="status">{message}</p>}
+              {warning && <p role="alert">{warning}</p>}
+            </section>
+          </>
+        )}
+      </main>
+    </>
   );
 }

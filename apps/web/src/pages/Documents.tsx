@@ -90,6 +90,7 @@ export function Documents({ canManage }: { canManage: boolean }) {
                 )}
                 <button
                   type="button"
+                  className="danger"
                   aria-label={`Delete ${document.filename}`}
                   onClick={() => run(() => api.deleteDocument(document.id))}
                 >

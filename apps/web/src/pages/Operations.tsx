@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type FailedJob, type Health, type TenantUsage } from "../services/api";
 import { rupees } from "./Billing";
+import { Mark } from "./Shell";
 
 const KINDS: Record<FailedJob["kind"], string> = {
   webhook: "Receiving from WhatsApp",
@@ -49,7 +50,10 @@ const count = (n: number) => n.toLocaleString("en-US");
 function Business({ tenant, currency }: { tenant: TenantUsage; currency: string }) {
   return (
     <li className="tenant">
-      <h3>{tenant.name}</h3>
+      <div className="who">
+        <Mark id={tenant.id} name={tenant.name} />
+        <h3>{tenant.name}</h3>
+      </div>
       <p>
         {tenant.status} · {tenant.whatsapp_status ? `WhatsApp ${tenant.whatsapp_status}` : "WhatsApp not connected"}
       </p>
@@ -103,7 +107,7 @@ export function Overview() {
       <p>Model use is counted in tokens. Messages, the assistant and documents are listed per business.</p>
       {data && <p>Received in this period: {rupees(data.received_minor_units)}</p>}
       {data?.tenants.length === 0 && <p>No businesses yet.</p>}
-      <ul>
+      <ul className="cards">
         {data?.tenants.map((tenant) => (
           <Business key={tenant.id} tenant={tenant} currency={data.cost_currency} />
         ))}
@@ -122,8 +126,8 @@ export function FailedJobs() {
       <ul>
         {data?.map((job) => (
           <li key={`${job.kind}-${job.id}`}>
-            <strong>{job.tenant_name}</strong> <span>{KINDS[job.kind]}</span> <code>{job.code}</code>{" "}
-            <small>{new Date(job.at).toLocaleString()}</small>
+            <Mark id={job.tenant_id} name={job.tenant_name} small /> <strong>{job.tenant_name}</strong>{" "}
+            <span>{KINDS[job.kind]}</span> <code>{job.code}</code> <small>{new Date(job.at).toLocaleString()}</small>
           </li>
         ))}
       </ul>
@@ -134,7 +138,7 @@ export function FailedJobs() {
 function Counts({ title, counts }: { title: string; counts: Record<string, number> }) {
   const found = Object.entries(counts);
   return (
-    <>
+    <div>
       <h3>{title}</h3>
       {found.length === 0 ? (
         <p>None.</p>
@@ -147,7 +151,7 @@ function Counts({ title, counts }: { title: string; counts: Record<string, numbe
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }
 
@@ -160,7 +164,7 @@ const WAITING: Record<string, string> = {
 function Oldest({ seconds }: { seconds: Record<string, number> }) {
   const found = Object.entries(seconds).filter(([, age]) => age >= 60);
   return (
-    <>
+    <div>
       <h3>Longest wait</h3>
       {found.length === 0 ? (
         <p>Nothing has waited more than a minute.</p>
@@ -173,7 +177,7 @@ function Oldest({ seconds }: { seconds: Record<string, number> }) {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }
 
@@ -190,11 +194,13 @@ export function SystemHealth() {
           <p>Database: {up(data.database)}</p>
           <p>Queue: {up(data.queue_broker)}</p>
           <p>Workers: {data.workers > 0 ? `${data.workers} answering` : "none answering"}</p>
-          <Counts title="Jobs waiting" counts={data.queues} />
-          <Counts title="Events from WhatsApp" counts={data.events} />
-          <Counts title="Outgoing messages" counts={data.outbound} />
-          <Counts title="Assistant answers" counts={data.runs} />
-          <Oldest seconds={data.oldest_seconds} />
+          <div className="tiles">
+            <Counts title="Jobs waiting" counts={data.queues} />
+            <Counts title="Events from WhatsApp" counts={data.events} />
+            <Counts title="Outgoing messages" counts={data.outbound} />
+            <Counts title="Assistant answers" counts={data.runs} />
+            <Oldest seconds={data.oldest_seconds} />
+          </div>
         </>
       )}
     </section>

@@ -52,7 +52,7 @@ export function Team({ canManage }: { canManage: boolean }) {
                     <option key={role}>{role}</option>
                   ))}
                 </select>
-                <button type="button" onClick={() => run(() => api.removeMember(member.id))}>
+                <button type="button" className="danger" onClick={() => run(() => api.removeMember(member.id))}>
                   Remove
                 </button>
               </>

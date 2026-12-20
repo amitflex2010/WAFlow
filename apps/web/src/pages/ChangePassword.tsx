@@ -4,7 +4,7 @@ import { Field, Form } from "./Form";
 /** Shown instead of everything else while the password is one somebody else chose. */
 export function ChangePassword({ onDone }: { onDone: () => Promise<void> }) {
   return (
-    <main>
+    <main className="narrow">
       <h1>Choose your own password</h1>
       <p>Your password was set for you. Change it to continue.</p>
       <Form

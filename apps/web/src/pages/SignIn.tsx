@@ -10,7 +10,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 
   if (screen === "forgot")
     return (
-      <main>
+      <main className="narrow">
         <h1>Reset your password</h1>
         {sent ? (
           <p role="status">If that email has an account, a reset link is on its way.</p>
@@ -32,7 +32,7 @@ export function SignIn({ onDone }: { onDone: () => Promise<void> }) {
     );
 
   return (
-    <main>
+    <main className="narrow">
       <h1>WAFlow AI</h1>
       <Form
         submit="Sign in"

@@ -6,7 +6,7 @@ import { Field, Form } from "./Form";
 export function ResetPassword({ token }: { token: string }) {
   const [done, setDone] = useState(false);
   return (
-    <main>
+    <main className="narrow">
       <h1>Choose a new password</h1>
       {done ? (
         <p role="status">Password changed. You can sign in now.</p>
@@ -29,7 +29,7 @@ export function ResetPassword({ token }: { token: string }) {
 export function AcceptInvitation({ token }: { token: string }) {
   const [done, setDone] = useState(false);
   return (
-    <main>
+    <main className="narrow">
       <h1>Join the team</h1>
       {done ? (
         <p role="status">You have joined.</p>
